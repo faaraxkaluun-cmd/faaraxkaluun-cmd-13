@@ -1,0 +1,6 @@
+{
+  "name": "Speedy Menu Pro",
+  "description": "Plateforme multi-restaurants avec menus QR interactifs, commandes en temps réel et gestion de cuisine et service.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

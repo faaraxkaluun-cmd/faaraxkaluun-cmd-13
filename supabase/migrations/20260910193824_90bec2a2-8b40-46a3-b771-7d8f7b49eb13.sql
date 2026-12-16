@@ -1,0 +1,2 @@
+ALTER TABLE public.commandes DROP CONSTRAINT statut_valide;
+ALTER TABLE public.commandes ADD CONSTRAINT statut_valide CHECK (statut = ANY (ARRAY['nouvelle'::text, 'en_preparation'::text, 'prete'::text, 'servie'::text, 'annulee'::text]));

@@ -1,11 +1,26 @@
-<div align="center">
+# Menu Magique
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+Crée une application web complète de menu QR pour restaurant, en français. Prévois deux vues distinctes : une vue Client mobile-first avec carte par catégories, plats et prix en FDJ, sélection de table, panier et paiement D-Money, Waafi ou espèces ; et une vue Administration en temps réel recevant immédiatement les commandes avec notification sonore, numéro de table, total, statut de paiement et action pour marquer une commande servie. Active et utilise Lovable Cloud/Supabase pour une base de données temps réel, avec des données de démonstration et une interface soignée prête à tester.
 
-  <h1>Built with AI Studio</h2>
+This project was built with [Lovable](https://lovable.dev).
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+**Live app**: https://speedy-menu-pro.lovable.app
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+## Build with Lovable
 
-</div>
+Continue developing this project in the [Lovable editor](https://lovable.dev/projects/4f73c737-848c-48c6-9301-17c86f48bbf9).
+
+- **Ship faster**: describe what you want to build and Lovable handles the code.
+- **Stay in sync**: every change made in Lovable is committed straight to this repository.
+- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+
+## Development
+
+Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+
+```sh
+git clone <this-repository-url>
+cd <repository-name>
+npm i
+npm run dev
+```

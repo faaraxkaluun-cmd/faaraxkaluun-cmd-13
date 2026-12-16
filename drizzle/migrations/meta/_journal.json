@@ -1,0 +1,48 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1793952606835,
+      "tag": "0000_create_offres",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1794411429604,
+      "tag": "0001_restreindre_insert_commandes",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795041440608,
+      "tag": "0002_photos_plats_storage",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795041447780,
+      "tag": "0003_photos_plats_lecture",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795078113054,
+      "tag": "0004_securiser_lecture_commandes",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795215156551,
+      "tag": "0005_suivi_commandes_colonnes_limitees",
+      "breakpoints": true
+    }
+  ]
+}

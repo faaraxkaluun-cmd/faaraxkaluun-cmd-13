@@ -1,0 +1,2 @@
+CREATE POLICY "photos plats lecture" ON storage.objects FOR SELECT TO authenticated
+USING (bucket_id = 'plats' AND (public.is_super_admin() OR (storage.foldername(name))[1] = public.get_auth_restaurant_id()::text));
