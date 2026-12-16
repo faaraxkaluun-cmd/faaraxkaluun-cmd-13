@@ -143,7 +143,7 @@ const DEFAULT_PLATS: MockPlat[] = [
     nom: "Sambousa viande",
     description: "Croustillants farcis à la viande épicée (4 pièces)",
     prix_fdj: 600,
-    image_url: null,
+    image_url: "/src/assets/images/dish_sambousa_1797461105661.jpg",
     disponible: true,
     ordre: 1,
     created_at: new Date().toISOString(),
@@ -179,7 +179,7 @@ const DEFAULT_PLATS: MockPlat[] = [
     nom: "Skoudehkaris",
     description: "Riz épicé au mouton, plat national",
     prix_fdj: 1800,
-    image_url: null,
+    image_url: "/src/assets/images/dish_skoudehkaris_1797461103758.jpg",
     disponible: true,
     ordre: 1,
     created_at: new Date().toISOString(),
@@ -227,7 +227,7 @@ const DEFAULT_PLATS: MockPlat[] = [
     nom: "Poisson Yemeni",
     description: "Poisson entier au four, sauce épicée",
     prix_fdj: 2500,
-    image_url: null,
+    image_url: "/src/assets/images/dish_poisson_yemeni_1797461107107.jpg",
     disponible: true,
     ordre: 1,
     created_at: new Date().toISOString(),
@@ -239,7 +239,7 @@ const DEFAULT_PLATS: MockPlat[] = [
     nom: "Brochettes de bœuf",
     description: "Servies avec frites et salade",
     prix_fdj: 1700,
-    image_url: null,
+    image_url: "/src/assets/images/dish_brochettes_boeuf_1797461105168.jpg",
     disponible: true,
     ordre: 2,
     created_at: new Date().toISOString(),
@@ -251,7 +251,7 @@ const DEFAULT_PLATS: MockPlat[] = [
     nom: "Langouste grillée",
     description: "Selon arrivage, beurre à l'ail",
     prix_fdj: 4500,
-    image_url: null,
+    image_url: "/src/assets/images/dish_langouste_grillee_1797461106808.jpg",
     disponible: true,
     ordre: 3,
     created_at: new Date().toISOString(),
@@ -299,7 +299,7 @@ const DEFAULT_PLATS: MockPlat[] = [
     nom: "Jus de mangue frais",
     description: "Pressé minute",
     prix_fdj: 600,
-    image_url: null,
+    image_url: "/src/assets/images/dish_jus_mangue_1797461104661.jpg",
     disponible: true,
     ordre: 2,
     created_at: new Date().toISOString(),
@@ -599,7 +599,16 @@ class MockDatabase {
       if (stored) {
         const parsed = JSON.parse(stored) as Partial<TableData> & { users?: MockUser[] };
         if (parsed.categories?.length) this.data.categories = parsed.categories;
-        if (parsed.plats?.length) this.data.plats = parsed.plats;
+        if (parsed.plats?.length) {
+          const defaultImages = new Map(
+            DEFAULT_PLATS.filter((d) => d.image_url).map((d) => [d.id, d.image_url]),
+          );
+          this.data.plats = parsed.plats.map((p) =>
+            !p.image_url && defaultImages.has(p.id)
+              ? { ...p, image_url: defaultImages.get(p.id) ?? null }
+              : p,
+          );
+        }
         if (parsed.commandes?.length) this.data.commandes = parsed.commandes;
         if (parsed.lignes_commande?.length) this.data.lignes_commande = parsed.lignes_commande;
         if (parsed.offres) this.data.offres = parsed.offres;

@@ -41,6 +41,7 @@ import { formatFdj, type Categorie, type Plat } from "@/lib/menu";
 import { envoyerPhotoPlat } from "@/lib/photo-plat";
 import { useEspace } from "@/lib/use-espace";
 import { suggererPhoto } from "@/lib/suggestion-photo";
+import { resoudreImagePlat } from "@/components/PhotoPlatFlottante";
 
 function restaurantDe(cats: Categorie[]) {
   return cats[0]?.restaurant_id ?? "";
@@ -385,9 +386,9 @@ export function GestionPlats() {
               <ul className="divide-y">
                 {liste.map((plat) => (
                   <li key={plat.id} className="flex items-center gap-3 p-3">
-                    {plat.image_url ? (
+                    {resoudreImagePlat(plat.image_url) ? (
                       <img
-                        src={plat.image_url}
+                        src={resoudreImagePlat(plat.image_url) ?? ""}
                         alt={plat.nom}
                         className="size-12 rounded-xl object-cover"
                         loading="lazy"

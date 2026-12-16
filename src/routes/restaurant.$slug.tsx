@@ -20,6 +20,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { PhotoPlatFlottante, resoudreImagePlat } from "@/components/PhotoPlatFlottante";
 import { cn } from "@/lib/utils";
 import {
   formatFdj,
@@ -89,6 +97,7 @@ function Boutique() {
     statut: StatutCommande;
     type: string;
   } | null>(null);
+  const [platApercu, setPlatApercu] = useState<Plat | null>(null);
 
   useEffect(() => {
     if (!suivi?.id || !suivi?.jeton) return;
@@ -330,54 +339,65 @@ function Boutique() {
             if (!liste.length) return null;
             return (
               <section key={cat.id}>
-                <h2 className="mb-3 font-display text-xl font-bold">{cat.nom}</h2>
-                <div className="grid gap-3 sm:grid-cols-2">
+                <h2 className="mb-6 font-display text-xl font-bold">{cat.nom}</h2>
+                <div className="grid gap-7 pt-3 sm:grid-cols-2">
                   {liste.map((p) => (
-                    <div key={p.id} className="flex gap-3 rounded-2xl border bg-card p-3">
-                      {p.image_url ? (
-                        <img
-                          src={p.image_url}
-                          alt={p.nom}
-                          className="size-20 shrink-0 rounded-xl object-cover"
-                          loading="lazy"
-                        />
-                      ) : null}
-                      <div className="flex min-w-0 flex-1 flex-col">
-                        <p className="font-semibold">{p.nom}</p>
+                    <article
+                      key={p.id}
+                      className="group flex flex-col rounded-3xl border bg-card pb-4 shadow-sm transition-shadow duration-300 hover:shadow-lg"
+                    >
+                      <PhotoPlatFlottante
+                        src={p.image_url}
+                        alt={p.nom}
+                        onClick={() => setPlatApercu(p)}
+                      />
+                      <div className="flex flex-1 flex-col px-4 pt-3">
+                        <p className="font-bold leading-snug">{p.nom}</p>
                         {p.description ? (
-                          <p className="line-clamp-2 text-xs text-muted-foreground">
+                          <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
                             {p.description}
                           </p>
                         ) : null}
-                        <div className="mt-auto flex items-center justify-between pt-2">
-                          <span className="font-bold text-primary">{formatFdj(p.prix_fdj)}</span>
+                        <div className="mt-auto flex items-center justify-between gap-3 pt-4">
+                          <span className="font-display text-lg font-bold tabular-nums text-primary">
+                            {formatFdj(p.prix_fdj)}
+                          </span>
                           {panier[p.id] ? (
                             <div className="flex items-center gap-2">
                               <Button
                                 size="icon"
                                 variant="outline"
-                                className="size-8"
+                                className="size-8 rounded-full"
                                 onClick={() => changer(p.id, -1)}
+                                aria-label={`Retirer un ${p.nom}`}
                               >
                                 <Minus className="size-4" />
                               </Button>
-                              <span className="w-5 text-center font-semibold">{panier[p.id]}</span>
+                              <span className="w-5 text-center font-semibold tabular-nums">
+                                {panier[p.id]}
+                              </span>
                               <Button
                                 size="icon"
-                                className="size-8"
+                                className="size-8 rounded-full"
                                 onClick={() => changer(p.id, 1)}
+                                aria-label={`Ajouter un ${p.nom}`}
                               >
                                 <Plus className="size-4" />
                               </Button>
                             </div>
                           ) : (
-                            <Button size="sm" disabled={ferme} onClick={() => changer(p.id, 1)}>
+                            <Button
+                              size="sm"
+                              className="rounded-full"
+                              disabled={ferme}
+                              onClick={() => changer(p.id, 1)}
+                            >
                               Commander
                             </Button>
                           )}
                         </div>
                       </div>
-                    </div>
+                    </article>
                   ))}
                 </div>
               </section>
@@ -543,6 +563,53 @@ function Boutique() {
           </Button>
         </div>
       ) : null}
+
+      <Dialog open={!!platApercu} onOpenChange={(ouvert) => !ouvert && setPlatApercu(null)}>
+        <DialogContent className="overflow-hidden rounded-3xl p-0 sm:max-w-md">
+          {platApercu ? (
+            <>
+              {resoudreImagePlat(platApercu.image_url) ? (
+                <div className="aspect-[4/3] w-full overflow-hidden bg-secondary">
+                  <img
+                    src={resoudreImagePlat(platApercu.image_url) ?? ""}
+                    alt={platApercu.nom}
+                    referrerPolicy="no-referrer"
+                    className="size-full object-cover"
+                  />
+                </div>
+              ) : null}
+              <div className="space-y-4 p-6">
+                <DialogHeader className="text-left">
+                  <DialogTitle className="font-display text-2xl font-extrabold">
+                    {platApercu.nom}
+                  </DialogTitle>
+                  {platApercu.description ? (
+                    <DialogDescription className="text-sm">
+                      {platApercu.description}
+                    </DialogDescription>
+                  ) : null}
+                </DialogHeader>
+                <div className="flex items-center justify-between gap-4 pt-1">
+                  <span className="font-display text-2xl font-extrabold tabular-nums text-primary">
+                    {formatFdj(platApercu.prix_fdj)}
+                  </span>
+                  <Button
+                    className="rounded-full px-5"
+                    disabled={ferme}
+                    onClick={() => {
+                      changer(platApercu.id, 1);
+                      toast.success(`${platApercu.nom} ajouté au panier`);
+                      setPlatApercu(null);
+                    }}
+                  >
+                    <Plus className="size-4" /> Commander
+                  </Button>
+                </div>
+              </div>
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

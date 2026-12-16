@@ -28,6 +28,14 @@ import {
   SheetTitle,
   SheetDescription,
 } from "@/components/ui/sheet";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { PhotoPlatFlottante, resoudreImagePlat } from "@/components/PhotoPlatFlottante";
 import { cn } from "@/lib/utils";
 import {
   formatFdj,
@@ -145,6 +153,7 @@ function VueClient() {
   const [confirmee, setConfirmee] = useState<{ table: number; total: number } | null>(null);
   const [suivis, setSuivis] = useState<Commande[]>([]);
   const [offres, setOffres] = useState<Tables<"offres">[]>([]);
+  const [platApercu, setPlatApercu] = useState<Plat | null>(null);
 
   // Suivi temps réel des commandes passées depuis cet appareil.
   useEffect(() => {
@@ -531,13 +540,13 @@ function VueClient() {
           </div>
         </nav>
 
-        <section className="space-y-3">
+        <section className="grid gap-7 pt-5 sm:grid-cols-2">
           {chargement ? (
             Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-24 w-full rounded-3xl" />
+              <Skeleton key={i} className="h-64 w-full rounded-3xl" />
             ))
           ) : platsAffiches.length === 0 ? (
-            <p className="py-10 text-center text-sm text-muted-foreground">
+            <p className="py-10 text-center text-sm text-muted-foreground sm:col-span-2">
               Aucun plat dans cette catégorie.
             </p>
           ) : (
@@ -546,43 +555,54 @@ function VueClient() {
               return (
                 <article
                   key={plat.id}
-                  className="flex items-start gap-4 rounded-3xl border bg-card p-4 shadow-sm"
+                  className="group flex flex-col rounded-3xl border bg-card pb-4 shadow-sm transition-shadow duration-300 hover:shadow-lg"
                 >
-                  <div className="min-w-0 flex-1">
-                    <h3 className="text-base font-bold">{plat.nom}</h3>
+                  <PhotoPlatFlottante
+                    src={plat.image_url}
+                    alt={plat.nom}
+                    onClick={() => setPlatApercu(plat)}
+                  />
+                  <div className="flex flex-1 flex-col px-4 pt-3">
+                    <h3 className="text-base font-bold leading-snug">{plat.nom}</h3>
                     {plat.description ? (
-                      <p className="mt-1 text-sm text-muted-foreground">{plat.description}</p>
+                      <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
+                        {plat.description}
+                      </p>
                     ) : null}
-                    <p className="mt-2 font-display text-lg font-bold text-primary">
-                      {formatFdj(plat.prix_fdj)}
-                    </p>
-                  </div>
-                  {ligne ? (
-                    <div className="flex items-center gap-2 rounded-full border bg-secondary p-1">
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="size-8 rounded-full"
-                        onClick={() => retirer(plat.id)}
-                        aria-label={`Retirer un ${plat.nom}`}
-                      >
-                        <Minus className="size-4" />
-                      </Button>
-                      <span className="w-4 text-center text-sm font-bold">{ligne.quantite}</span>
-                      <Button
-                        size="icon"
-                        className="size-8 rounded-full"
-                        onClick={() => ajouter(plat)}
-                        aria-label={`Ajouter un ${plat.nom}`}
-                      >
-                        <Plus className="size-4" />
-                      </Button>
+                    <div className="mt-auto flex items-center justify-between gap-3 pt-4">
+                      <span className="font-display text-lg font-bold tabular-nums text-primary">
+                        {formatFdj(plat.prix_fdj)}
+                      </span>
+                      {ligne ? (
+                        <div className="flex items-center gap-2 rounded-full border bg-secondary p-1">
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="size-8 rounded-full"
+                            onClick={() => retirer(plat.id)}
+                            aria-label={`Retirer un ${plat.nom}`}
+                          >
+                            <Minus className="size-4" />
+                          </Button>
+                          <span className="w-4 text-center text-sm font-bold tabular-nums">
+                            {ligne.quantite}
+                          </span>
+                          <Button
+                            size="icon"
+                            className="size-8 rounded-full"
+                            onClick={() => ajouter(plat)}
+                            aria-label={`Ajouter un ${plat.nom}`}
+                          >
+                            <Plus className="size-4" />
+                          </Button>
+                        </div>
+                      ) : (
+                        <Button className="rounded-full" size="sm" onClick={() => ajouter(plat)}>
+                          <Plus className="size-4" /> Ajouter
+                        </Button>
+                      )}
                     </div>
-                  ) : (
-                    <Button className="rounded-full" size="sm" onClick={() => ajouter(plat)}>
-                      <Plus className="size-4" /> Ajouter
-                    </Button>
-                  )}
+                  </div>
                 </article>
               );
             })
@@ -783,6 +803,52 @@ function VueClient() {
           </div>
         </SheetContent>
       </Sheet>
+
+      <Dialog open={!!platApercu} onOpenChange={(ouvert) => !ouvert && setPlatApercu(null)}>
+        <DialogContent className="overflow-hidden rounded-3xl p-0 sm:max-w-md">
+          {platApercu ? (
+            <>
+              {resoudreImagePlat(platApercu.image_url) ? (
+                <div className="aspect-[4/3] w-full overflow-hidden bg-secondary">
+                  <img
+                    src={resoudreImagePlat(platApercu.image_url) ?? ""}
+                    alt={platApercu.nom}
+                    referrerPolicy="no-referrer"
+                    className="size-full object-cover"
+                  />
+                </div>
+              ) : null}
+              <div className="space-y-4 p-6">
+                <DialogHeader className="text-left">
+                  <DialogTitle className="font-display text-2xl font-extrabold">
+                    {platApercu.nom}
+                  </DialogTitle>
+                  {platApercu.description ? (
+                    <DialogDescription className="text-sm">
+                      {platApercu.description}
+                    </DialogDescription>
+                  ) : null}
+                </DialogHeader>
+                <div className="flex items-center justify-between gap-4 pt-1">
+                  <span className="font-display text-2xl font-extrabold tabular-nums text-primary">
+                    {formatFdj(platApercu.prix_fdj)}
+                  </span>
+                  <Button
+                    className="rounded-full px-5"
+                    onClick={() => {
+                      ajouter(platApercu);
+                      toast.success(`${platApercu.nom} ajouté à votre commande`);
+                      setPlatApercu(null);
+                    }}
+                  >
+                    <Plus className="size-4" /> Ajouter au panier
+                  </Button>
+                </div>
+              </div>
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
