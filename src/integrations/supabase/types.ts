@@ -127,6 +127,7 @@ export type Database = {
           id: string;
           jeton_suivi: string | null;
           nom_plat: string;
+          options_choisies: Json | null;
           plat_id: string | null;
           prix_unitaire_fdj: number;
           quantite: number;
@@ -138,6 +139,7 @@ export type Database = {
           id?: string;
           jeton_suivi?: string | null;
           nom_plat: string;
+          options_choisies?: Json | null;
           plat_id?: string | null;
           prix_unitaire_fdj?: number;
           quantite?: number;
@@ -149,6 +151,7 @@ export type Database = {
           id?: string;
           jeton_suivi?: string | null;
           nom_plat?: string;
+          options_choisies?: Json | null;
           plat_id?: string | null;
           prix_unitaire_fdj?: number;
           quantite?: number;
@@ -285,6 +288,7 @@ export type Database = {
           id: string;
           image_url: string | null;
           nom: string;
+          options_config: Json | null;
           ordre: number;
           prix_fdj: number;
           restaurant_id: string;
@@ -297,6 +301,7 @@ export type Database = {
           id?: string;
           image_url?: string | null;
           nom: string;
+          options_config?: Json | null;
           ordre?: number;
           prix_fdj?: number;
           restaurant_id: string;
@@ -309,6 +314,7 @@ export type Database = {
           id?: string;
           image_url?: string | null;
           nom?: string;
+          options_config?: Json | null;
           ordre?: number;
           prix_fdj?: number;
           restaurant_id?: string;

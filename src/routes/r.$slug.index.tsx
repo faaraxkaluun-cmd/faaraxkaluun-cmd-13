@@ -13,9 +13,12 @@ import {
   CheckCircle2,
   ChefHat,
   Copy,
+  Check,
+  Printer,
 } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
+import type { Json, Tables } from "@/integrations/supabase/types";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -36,26 +39,35 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { PhotoPlatFlottante, resoudreImagePlat } from "@/components/PhotoPlatFlottante";
+import { TicketImpression } from "@/components/TicketImpression";
 import { cn } from "@/lib/utils";
 import {
+  cleOptionsChoisies,
   formatFdj,
   genererJetonSuivi,
   LIBELLE_PAIEMENT,
   LIBELLE_STATUT_PAIEMENT,
+  normaliserOptionsConfig,
+  resumeOptionsChoisies,
+  supplementOptionsFdj,
   type Categorie,
   type Commande,
+  type GroupeOptionPlat,
+  type LigneCommande,
   type ModePaiement,
+  type OptionChoisie,
   type Plat,
   type StatutCommande,
 } from "@/lib/menu";
 
-import type { Tables } from "@/integrations/supabase/types";
 import { dateCourte, jourLocal, offreValide } from "@/lib/offres";
 import { InstallAppButton } from "@/components/InstallAppButton";
 
 const CLE_SUIVIS = "qr_client_commandes_v2";
+const CLE_DETAILS = "qr_client_details_v1";
 
 type SuiviJeton = { id: string; jeton: string };
+type DetailCommandeLocal = { lignes: LigneCommande[]; note: string | null };
 
 const LIBELLE_SUIVI: Record<StatutCommande, string> = {
   nouvelle: "reçue par la cuisine",
@@ -86,6 +98,27 @@ function ajouterSuivi(id: string, jeton: string) {
   if (typeof window === "undefined") return;
   const liste = [{ id, jeton }, ...lireSuivis().filter((x) => x.id !== id)].slice(0, 10);
   window.localStorage.setItem(CLE_SUIVIS, JSON.stringify(liste));
+}
+
+function lireDetailsLocaux(): Record<string, DetailCommandeLocal> {
+  if (typeof window === "undefined") return {};
+  try {
+    const brut = JSON.parse(window.localStorage.getItem(CLE_DETAILS) ?? "{}") as unknown;
+    return brut && typeof brut === "object" ? (brut as Record<string, DetailCommandeLocal>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function enregistrerDetailLocal(id: string, detail: DetailCommandeLocal) {
+  if (typeof window === "undefined") return;
+  try {
+    const actuel = lireDetailsLocaux();
+    const entrees = Object.entries({ [id]: detail, ...actuel }).slice(0, 15);
+    window.localStorage.setItem(CLE_DETAILS, JSON.stringify(Object.fromEntries(entrees)));
+  } catch {
+    /* quota */
+  }
 }
 
 export const Route = createFileRoute("/r/$slug/")({
@@ -121,7 +154,13 @@ const MODES: { valeur: ModePaiement; icone: typeof Banknote; sousTitre: string }
   { valeur: "especes", icone: Banknote, sousTitre: "À régler au serveur" },
 ];
 
-type LignePanier = { plat: Plat; quantite: number };
+type LignePanier = {
+  cle: string;
+  plat: Plat;
+  quantite: number;
+  options: OptionChoisie[];
+  prixUnitaireFdj: number;
+};
 
 function VueClient() {
   const { slug } = Route.useParams();
@@ -150,10 +189,22 @@ function VueClient() {
   const [refDmoney, setRefDmoney] = useState("");
   const [telDmoney, setTelDmoney] = useState("");
   const [envoi, setEnvoi] = useState(false);
-  const [confirmee, setConfirmee] = useState<{ table: number; total: number } | null>(null);
+  const [confirmee, setConfirmee] = useState<{
+    commande: Commande;
+    lignes: LigneCommande[];
+  } | null>(null);
   const [suivis, setSuivis] = useState<Commande[]>([]);
+  const [detailsLocaux, setDetailsLocaux] = useState<Record<string, DetailCommandeLocal>>({});
   const [offres, setOffres] = useState<Tables<"offres">[]>([]);
   const [platApercu, setPlatApercu] = useState<Plat | null>(null);
+  const [ticketCible, setTicketCible] = useState<{
+    commande: Commande;
+    lignes: LigneCommande[];
+  } | null>(null);
+
+  useEffect(() => {
+    setDetailsLocaux(lireDetailsLocaux());
+  }, []);
 
   // Suivi temps réel des commandes passées depuis cet appareil.
   useEffect(() => {
@@ -261,27 +312,38 @@ function VueClient() {
   }, [slug]);
 
   const total = useMemo(
-    () => panier.reduce((somme, l) => somme + l.plat.prix_fdj * l.quantite, 0),
+    () => panier.reduce((somme, l) => somme + l.prixUnitaireFdj * l.quantite, 0),
     [panier],
   );
   const nbArticles = useMemo(() => panier.reduce((n, l) => n + l.quantite, 0), [panier]);
 
-  function ajouter(plat: Plat) {
+  function ajouterLigne(plat: Plat, options: OptionChoisie[] = []) {
+    const cle = `${plat.id}::${cleOptionsChoisies(options)}`;
+    const prixUnitaireFdj = plat.prix_fdj + supplementOptionsFdj(options);
     setPanier((actuel) => {
-      const existe = actuel.find((l) => l.plat.id === plat.id);
+      const existe = actuel.find((l) => l.cle === cle);
       if (existe) {
-        return actuel.map((l) => (l.plat.id === plat.id ? { ...l, quantite: l.quantite + 1 } : l));
+        return actuel.map((l) => (l.cle === cle ? { ...l, quantite: l.quantite + 1 } : l));
       }
-      return [...actuel, { plat, quantite: 1 }];
+      return [...actuel, { cle, plat, quantite: 1, options, prixUnitaireFdj }];
     });
   }
 
-  function retirer(platId: string) {
+  function modifierQuantite(cle: string, delta: number) {
     setPanier((actuel) =>
       actuel
-        .map((l) => (l.plat.id === platId ? { ...l, quantite: l.quantite - 1 } : l))
+        .map((l) => (l.cle === cle ? { ...l, quantite: l.quantite + delta } : l))
         .filter((l) => l.quantite > 0),
     );
+  }
+
+  function gererClicAjout(plat: Plat) {
+    const groupes = normaliserOptionsConfig(plat.options_config);
+    if (groupes.length > 0) {
+      setPlatApercu(plat);
+      return;
+    }
+    ajouterLigne(plat, []);
   }
 
   async function copierTelephoneRestaurant() {
@@ -311,6 +373,7 @@ function VueClient() {
     try {
       const nouvelId = crypto.randomUUID();
       const jeton = genererJetonSuivi();
+      const notePropre = note.trim() ? note.trim() : null;
       const { error: erreurInsert } = await supabase.from("commandes").insert({
         id: nouvelId,
         restaurant_id: restaurantId,
@@ -321,22 +384,23 @@ function VueClient() {
         reference_paiement: mode === "dmoney" ? ref : null,
         telephone_paiement: mode === "dmoney" ? tel : null,
         statut: "nouvelle",
-        note: note.trim() ? note.trim() : null,
+        note: notePropre,
         jeton_suivi: jeton,
       });
       if (erreurInsert) throw erreurInsert;
 
-      const { error: erreurLignes } = await supabase.from("lignes_commande").insert(
-        panier.map((l) => ({
-          commande_id: nouvelId,
-          restaurant_id: restaurantId,
-          plat_id: l.plat.id,
-          nom_plat: l.plat.nom,
-          quantite: l.quantite,
-          prix_unitaire_fdj: l.plat.prix_fdj,
-          jeton_suivi: jeton,
-        })),
-      );
+      const lignesAInserer = panier.map((l) => ({
+        commande_id: nouvelId,
+        restaurant_id: restaurantId,
+        plat_id: l.plat.id,
+        nom_plat: l.plat.nom,
+        quantite: l.quantite,
+        prix_unitaire_fdj: l.prixUnitaireFdj,
+        options_choisies: l.options as unknown as Json,
+        jeton_suivi: jeton,
+      }));
+
+      const { error: erreurLignes } = await supabase.from("lignes_commande").insert(lignesAInserer);
       if (erreurLignes) throw erreurLignes;
 
       const { data: lues, error } = await supabase.rpc("suivi_commandes", {
@@ -345,9 +409,29 @@ function VueClient() {
       const commande = (lues as Commande[] | null)?.[0];
       if (error || !commande) throw error ?? new Error("Commande non créée");
 
+      const lignesRecu: LigneCommande[] = panier.map((l, idx) => ({
+        id: `${nouvelId}-l-${idx}`,
+        commande_id: nouvelId,
+        plat_id: l.plat.id,
+        nom_plat: l.plat.nom,
+        quantite: l.quantite,
+        prix_unitaire_fdj: l.prixUnitaireFdj,
+        options_choisies: l.options,
+      }));
+      const commandeComplete: Commande = {
+        ...commande,
+        note: notePropre,
+        reference_paiement: mode === "dmoney" ? ref : null,
+      };
+
       ajouterSuivi(commande.id, jeton);
-      setSuivis((actuel) => [commande as Commande, ...actuel]);
-      setConfirmee({ table, total: commande.total_fdj });
+      enregistrerDetailLocal(commande.id, { lignes: lignesRecu, note: notePropre });
+      setDetailsLocaux((actuel) => ({
+        ...actuel,
+        [commande.id]: { lignes: lignesRecu, note: notePropre },
+      }));
+      setSuivis((actuel) => [commandeComplete, ...actuel]);
+      setConfirmee({ commande: commandeComplete, lignes: lignesRecu });
 
       setPanier([]);
       setNote("");
@@ -366,6 +450,16 @@ function VueClient() {
     } finally {
       setEnvoi(false);
     }
+  }
+
+  function ouvrirRecuCommande(commande: Commande, lignesExplicit?: LigneCommande[]) {
+    const detail = detailsLocaux[commande.id];
+    const lignesRecu = lignesExplicit ?? detail?.lignes ?? [];
+    const commandeAvecNote: Commande = {
+      ...commande,
+      note: commande.note ?? detail?.note ?? null,
+    };
+    setTicketCible({ commande: commandeAvecNote, lignes: lignesRecu });
   }
 
   const platsAffiches = plats.filter((p) => p.categorie_id === categorieActive);
@@ -431,7 +525,7 @@ function VueClient() {
               <div
                 key={c.id}
                 className={cn(
-                  "flex items-center justify-between gap-3 rounded-2xl border p-3 text-sm",
+                  "flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3 text-sm",
                   c.statut === "annulee"
                     ? "border-destructive/50 bg-destructive/10"
                     : c.statut === "servie"
@@ -439,7 +533,7 @@ function VueClient() {
                       : "bg-secondary",
                 )}
               >
-                <span>
+                <span className="min-w-0 flex-1">
                   <span className="block font-semibold">
                     Commande #{c.numero} · Table {c.numero_table}
                   </span>
@@ -449,9 +543,21 @@ function VueClient() {
                       : `Statut : ${LIBELLE_SUIVI[c.statut]} · ${LIBELLE_STATUT_PAIEMENT[c.statut_paiement]}`}
                   </span>
                 </span>
-                <span className="whitespace-nowrap font-display font-bold">
-                  {formatFdj(c.total_fdj)}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="whitespace-nowrap font-display font-bold">
+                    {formatFdj(c.total_fdj)}
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-8 rounded-full px-3 text-xs"
+                    onClick={() => ouvrirRecuCommande(c)}
+                  >
+                    <Printer className="size-3.5" />
+                    Reçu
+                  </Button>
+                </div>
               </div>
             ))}
           </section>
@@ -551,7 +657,10 @@ function VueClient() {
             </p>
           ) : (
             platsAffiches.map((plat) => {
-              const ligne = panier.find((l) => l.plat.id === plat.id);
+              const aOptions = normaliserOptionsConfig(plat.options_config).length > 0;
+              const lignesPlat = panier.filter((l) => l.plat.id === plat.id);
+              const qteTotale = lignesPlat.reduce((s, l) => s + l.quantite, 0);
+              const ligneSimple = !aOptions ? lignesPlat[0] : undefined;
               return (
                 <article
                   key={plat.id}
@@ -569,35 +678,53 @@ function VueClient() {
                         {plat.description}
                       </p>
                     ) : null}
+                    {aOptions ? (
+                      <p className="mt-1 text-xs font-medium text-primary">
+                        Tailles / suppléments au choix
+                      </p>
+                    ) : null}
                     <div className="mt-auto flex items-center justify-between gap-3 pt-4">
                       <span className="font-display text-lg font-bold tabular-nums text-primary">
                         {formatFdj(plat.prix_fdj)}
                       </span>
-                      {ligne ? (
+                      {aOptions ? (
+                        <Button
+                          className="rounded-full"
+                          size="sm"
+                          onClick={() => gererClicAjout(plat)}
+                        >
+                          <Plus className="size-4" />
+                          {qteTotale > 0 ? `Ajouter (${qteTotale})` : "Ajouter"}
+                        </Button>
+                      ) : ligneSimple ? (
                         <div className="flex items-center gap-2 rounded-full border bg-secondary p-1">
                           <Button
                             size="icon"
                             variant="ghost"
                             className="size-8 rounded-full"
-                            onClick={() => retirer(plat.id)}
+                            onClick={() => modifierQuantite(ligneSimple.cle, -1)}
                             aria-label={`Retirer un ${plat.nom}`}
                           >
                             <Minus className="size-4" />
                           </Button>
                           <span className="w-4 text-center text-sm font-bold tabular-nums">
-                            {ligne.quantite}
+                            {ligneSimple.quantite}
                           </span>
                           <Button
                             size="icon"
                             className="size-8 rounded-full"
-                            onClick={() => ajouter(plat)}
+                            onClick={() => modifierQuantite(ligneSimple.cle, 1)}
                             aria-label={`Ajouter un ${plat.nom}`}
                           >
                             <Plus className="size-4" />
                           </Button>
                         </div>
                       ) : (
-                        <Button className="rounded-full" size="sm" onClick={() => ajouter(plat)}>
+                        <Button
+                          className="rounded-full"
+                          size="sm"
+                          onClick={() => gererClicAjout(plat)}
+                        >
                           <Plus className="size-4" /> Ajouter
                         </Button>
                       )}
@@ -612,10 +739,23 @@ function VueClient() {
         {confirmee ? (
           <section className="rounded-3xl border border-success/40 bg-success/10 p-5 text-center">
             <CheckCircle2 className="mx-auto size-8 text-success" />
-            <h2 className="mt-2 text-lg font-bold">Commande confirmée</h2>
+            <h2 className="mt-2 text-lg font-bold">
+              Commande #{confirmee.commande.numero} confirmée
+            </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Table {confirmee.table} — {formatFdj(confirmee.total)}. La cuisine a été prévenue.
+              Table {confirmee.commande.numero_table} — {formatFdj(confirmee.commande.total_fdj)}.
+              La cuisine a été prévenue.
             </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-3 rounded-full bg-background"
+              onClick={() => ouvrirRecuCommande(confirmee.commande, confirmee.lignes)}
+            >
+              <Printer className="size-4" />
+              Télécharger / Imprimer mon reçu
+            </Button>
           </section>
         ) : null}
       </main>
@@ -646,39 +786,46 @@ function VueClient() {
 
           <div className="space-y-4 px-4 pb-6">
             <ul className="divide-y rounded-2xl border bg-card">
-              {panier.map((l) => (
-                <li key={l.plat.id} className="flex items-center gap-3 p-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold">{l.plat.nom}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {formatFdj(l.plat.prix_fdj)} × {l.quantite}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <Button
-                      size="icon"
-                      variant="outline"
-                      className="size-7 rounded-full"
-                      onClick={() => retirer(l.plat.id)}
-                      aria-label="Retirer"
-                    >
-                      <Minus className="size-3.5" />
-                    </Button>
-                    <Button
-                      size="icon"
-                      variant="outline"
-                      className="size-7 rounded-full"
-                      onClick={() => ajouter(l.plat)}
-                      aria-label="Ajouter"
-                    >
-                      <Plus className="size-3.5" />
-                    </Button>
-                  </div>
-                  <span className="w-20 text-right text-sm font-bold">
-                    {formatFdj(l.plat.prix_fdj * l.quantite)}
-                  </span>
-                </li>
-              ))}
+              {panier.map((l) => {
+                const resume = resumeOptionsChoisies(l.options);
+                return (
+                  <li key={l.cle} className="flex items-center gap-3 p-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold">{l.plat.nom}</p>
+                      {resume ? <p className="mt-0.5 text-xs text-primary">{resume}</p> : null}
+                      <p className="text-xs text-muted-foreground">
+                        {formatFdj(l.prixUnitaireFdj)} × {l.quantite}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <Button
+                        size="icon"
+                        variant="outline"
+                        className="size-7 rounded-full"
+                        onClick={() => modifierQuantite(l.cle, -1)}
+                        aria-label="Retirer"
+                      >
+                        <Minus className="size-3.5" />
+                      </Button>
+                      <span className="w-4 text-center text-xs font-bold tabular-nums">
+                        {l.quantite}
+                      </span>
+                      <Button
+                        size="icon"
+                        variant="outline"
+                        className="size-7 rounded-full"
+                        onClick={() => modifierQuantite(l.cle, 1)}
+                        aria-label="Ajouter"
+                      >
+                        <Plus className="size-3.5" />
+                      </Button>
+                    </div>
+                    <span className="w-20 text-right text-sm font-bold">
+                      {formatFdj(l.prixUnitaireFdj * l.quantite)}
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
 
             <div>
@@ -804,51 +951,211 @@ function VueClient() {
         </SheetContent>
       </Sheet>
 
-      <Dialog open={!!platApercu} onOpenChange={(ouvert) => !ouvert && setPlatApercu(null)}>
-        <DialogContent className="overflow-hidden rounded-3xl p-0 sm:max-w-md">
-          {platApercu ? (
-            <>
-              {resoudreImagePlat(platApercu.image_url) ? (
-                <div className="aspect-[4/3] w-full overflow-hidden bg-secondary">
-                  <img
-                    src={resoudreImagePlat(platApercu.image_url) ?? ""}
-                    alt={platApercu.nom}
-                    referrerPolicy="no-referrer"
-                    className="size-full object-cover"
-                  />
+      <DialoguePlat
+        plat={platApercu}
+        onFermer={() => setPlatApercu(null)}
+        onAjouter={(plat, options) => {
+          ajouterLigne(plat, options);
+          const resume = resumeOptionsChoisies(options);
+          toast.success(`${plat.nom} ajouté à votre commande`, {
+            description: resume || undefined,
+          });
+          setPlatApercu(null);
+        }}
+      />
+
+      <TicketImpression
+        ouvert={!!ticketCible}
+        onFermer={() => setTicketCible(null)}
+        commande={ticketCible?.commande ?? null}
+        lignes={ticketCible?.lignes ?? []}
+        restaurant={{
+          nom: resto?.nom ?? "Restaurant",
+          adresse: resto?.adresse ?? null,
+          telephone: resto?.telephone ?? null,
+        }}
+        modeInitial="client"
+        modesAutorises={["client"]}
+        formatInitial="pdf"
+      />
+    </div>
+  );
+}
+
+function DialoguePlat({
+  plat,
+  onFermer,
+  onAjouter,
+}: {
+  plat: Plat | null;
+  onFermer: () => void;
+  onAjouter: (plat: Plat, options: OptionChoisie[]) => void;
+}) {
+  const [selections, setSelections] = useState<Record<string, string[]>>({});
+  const groupes: GroupeOptionPlat[] = useMemo(
+    () => (plat ? normaliserOptionsConfig(plat.options_config) : []),
+    [plat],
+  );
+
+  useEffect(() => {
+    setSelections({});
+  }, [plat?.id]);
+
+  const optionsChoisies: OptionChoisie[] = useMemo(() => {
+    const res: OptionChoisie[] = [];
+    for (const g of groupes) {
+      const ids = selections[g.id] ?? [];
+      for (const ch of g.choix) {
+        if (ids.includes(ch.id)) {
+          res.push({
+            groupe: g.nom,
+            nom: ch.nom,
+            prix_supplement_fdj: ch.prix_supplement_fdj,
+          });
+        }
+      }
+    }
+    return res;
+  }, [groupes, selections]);
+
+  const manquants = useMemo(
+    () => groupes.filter((g) => g.obligatoire && (selections[g.id]?.length ?? 0) === 0),
+    [groupes, selections],
+  );
+
+  const prixTotalUnitaire = (plat?.prix_fdj ?? 0) + supplementOptionsFdj(optionsChoisies);
+
+  function basculerChoix(groupe: GroupeOptionPlat, choixId: string) {
+    setSelections((actuel) => {
+      const deja = actuel[groupe.id] ?? [];
+      if (groupe.type === "unique") {
+        const meme = deja.length === 1 && deja[0] === choixId;
+        return {
+          ...actuel,
+          [groupe.id]: meme && !groupe.obligatoire ? [] : [choixId],
+        };
+      }
+      const present = deja.includes(choixId);
+      return {
+        ...actuel,
+        [groupe.id]: present ? deja.filter((id) => id !== choixId) : [...deja, choixId],
+      };
+    });
+  }
+
+  return (
+    <Dialog open={!!plat} onOpenChange={(ouvert) => !ouvert && onFermer()}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto rounded-3xl p-0 sm:max-w-md">
+        {plat ? (
+          <>
+            {resoudreImagePlat(plat.image_url) ? (
+              <div className="aspect-[4/3] w-full overflow-hidden bg-secondary">
+                <img
+                  src={resoudreImagePlat(plat.image_url) ?? ""}
+                  alt={plat.nom}
+                  referrerPolicy="no-referrer"
+                  className="size-full object-cover"
+                />
+              </div>
+            ) : null}
+            <div className="space-y-4 p-6">
+              <DialogHeader className="text-left">
+                <DialogTitle className="font-display text-2xl font-extrabold">
+                  {plat.nom}
+                </DialogTitle>
+                {plat.description ? (
+                  <DialogDescription className="text-sm">{plat.description}</DialogDescription>
+                ) : null}
+              </DialogHeader>
+
+              {groupes.length > 0 ? (
+                <div className="space-y-4 border-t pt-3">
+                  {groupes.map((g) => {
+                    const choisis = selections[g.id] ?? [];
+                    const manquant = g.obligatoire && choisis.length === 0;
+                    return (
+                      <div key={g.id} className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-sm font-bold">{g.nom}</p>
+                          <span
+                            className={cn(
+                              "text-xs font-semibold",
+                              manquant ? "text-destructive" : "text-muted-foreground",
+                            )}
+                          >
+                            {g.obligatoire ? "Obligatoire" : "Optionnel"} ·{" "}
+                            {g.type === "unique" ? "1 choix" : "Plusieurs choix"}
+                          </span>
+                        </div>
+                        <div className="grid gap-1.5">
+                          {g.choix.map((ch) => {
+                            const actif = choisis.includes(ch.id);
+                            return (
+                              <button
+                                key={ch.id}
+                                type="button"
+                                onClick={() => basculerChoix(g, ch.id)}
+                                className={cn(
+                                  "flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left text-sm transition-colors",
+                                  actif
+                                    ? "border-primary bg-primary/10 font-semibold"
+                                    : "bg-card hover:bg-secondary",
+                                )}
+                              >
+                                <span className="flex items-center gap-2.5">
+                                  <span
+                                    className={cn(
+                                      "grid size-4 place-items-center border",
+                                      g.type === "unique" ? "rounded-full" : "rounded",
+                                      actif
+                                        ? "border-primary bg-primary text-primary-foreground"
+                                        : "border-muted-foreground/50",
+                                    )}
+                                  >
+                                    {actif ? <Check className="size-3" /> : null}
+                                  </span>
+                                  <span>{ch.nom}</span>
+                                </span>
+                                <span className="text-xs font-semibold tabular-nums text-muted-foreground">
+                                  {ch.prix_supplement_fdj > 0
+                                    ? `+${formatFdj(ch.prix_supplement_fdj)}`
+                                    : "Inclus"}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               ) : null}
-              <div className="space-y-4 p-6">
-                <DialogHeader className="text-left">
-                  <DialogTitle className="font-display text-2xl font-extrabold">
-                    {platApercu.nom}
-                  </DialogTitle>
-                  {platApercu.description ? (
-                    <DialogDescription className="text-sm">
-                      {platApercu.description}
-                    </DialogDescription>
-                  ) : null}
-                </DialogHeader>
-                <div className="flex items-center justify-between gap-4 pt-1">
+
+              {manquants.length > 0 ? (
+                <p className="text-xs font-medium text-destructive">
+                  Sélection requise : {manquants.map((m) => m.nom).join(", ")}
+                </p>
+              ) : null}
+
+              <div className="flex items-center justify-between gap-4 border-t pt-3">
+                <div>
+                  <span className="block text-xs text-muted-foreground">Prix unitaire</span>
                   <span className="font-display text-2xl font-extrabold tabular-nums text-primary">
-                    {formatFdj(platApercu.prix_fdj)}
+                    {formatFdj(prixTotalUnitaire)}
                   </span>
-                  <Button
-                    className="rounded-full px-5"
-                    onClick={() => {
-                      ajouter(platApercu);
-                      toast.success(`${platApercu.nom} ajouté à votre commande`);
-                      setPlatApercu(null);
-                    }}
-                  >
-                    <Plus className="size-4" /> Ajouter au panier
-                  </Button>
                 </div>
+                <Button
+                  className="rounded-full px-5"
+                  disabled={manquants.length > 0}
+                  onClick={() => onAjouter(plat, optionsChoisies)}
+                >
+                  <Plus className="size-4" /> Ajouter · {formatFdj(prixTotalUnitaire)}
+                </Button>
               </div>
-            </>
-          ) : null}
-        </DialogContent>
-      </Dialog>
-    </div>
+            </div>
+          </>
+        ) : null}
+      </DialogContent>
+    </Dialog>
   );
 }

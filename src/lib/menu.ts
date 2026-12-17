@@ -6,6 +6,26 @@ export type Categorie = {
   restaurant_id: string;
 };
 
+export type ChoixOptionPlat = {
+  id: string;
+  nom: string;
+  prix_supplement_fdj: number;
+};
+
+export type GroupeOptionPlat = {
+  id: string;
+  nom: string;
+  type: "unique" | "multiple";
+  obligatoire: boolean;
+  choix: ChoixOptionPlat[];
+};
+
+export type OptionChoisie = {
+  groupe: string;
+  nom: string;
+  prix_supplement_fdj: number;
+};
+
 export type Plat = {
   id: string;
   restaurant_id: string;
@@ -16,6 +36,7 @@ export type Plat = {
   image_url: string | null;
   disponible: boolean;
   ordre: number;
+  options_config?: GroupeOptionPlat[] | null;
 };
 
 export type ModePaiement = "dmoney" | "waafi" | "especes";
@@ -78,7 +99,69 @@ export type LigneCommande = {
   nom_plat: string;
   quantite: number;
   prix_unitaire_fdj: number;
+  options_choisies?: OptionChoisie[] | null;
 };
+
+export function normaliserOptionsConfig(brut: unknown): GroupeOptionPlat[] {
+  if (!Array.isArray(brut)) return [];
+  return brut
+    .filter((g): g is Record<string, unknown> => !!g && typeof g === "object")
+    .map((g, gi) => {
+      const choixBruts = Array.isArray(g["choix"]) ? g["choix"] : [];
+      const choix: ChoixOptionPlat[] = choixBruts
+        .filter((c): c is Record<string, unknown> => !!c && typeof c === "object")
+        .map((c, ci) => ({
+          id: typeof c["id"] === "string" && c["id"] ? c["id"] : `ch-${gi}-${ci}`,
+          nom: typeof c["nom"] === "string" ? c["nom"].trim() : "",
+          prix_supplement_fdj: Math.max(0, Math.round(Number(c["prix_supplement_fdj"] ?? 0) || 0)),
+        }))
+        .filter((c) => c.nom.length > 0);
+      return {
+        id: typeof g["id"] === "string" && g["id"] ? g["id"] : `grp-${gi}`,
+        nom: typeof g["nom"] === "string" ? g["nom"].trim() : "",
+        type: g["type"] === "multiple" ? ("multiple" as const) : ("unique" as const),
+        obligatoire: Boolean(g["obligatoire"]),
+        choix,
+      };
+    })
+    .filter((g) => g.nom.length > 0 && g.choix.length > 0);
+}
+
+export function normaliserOptionsChoisies(brut: unknown): OptionChoisie[] {
+  if (!Array.isArray(brut)) return [];
+  return brut
+    .filter((o): o is Record<string, unknown> => !!o && typeof o === "object")
+    .map((o) => ({
+      groupe: typeof o["groupe"] === "string" ? o["groupe"].trim() : "",
+      nom: typeof o["nom"] === "string" ? o["nom"].trim() : "",
+      prix_supplement_fdj: Math.max(0, Math.round(Number(o["prix_supplement_fdj"] ?? 0) || 0)),
+    }))
+    .filter((o) => o.nom.length > 0);
+}
+
+export function supplementOptionsFdj(options: OptionChoisie[] | null | undefined): number {
+  if (!options || options.length === 0) return 0;
+  return options.reduce((s, o) => s + Math.max(0, Math.round(o.prix_supplement_fdj || 0)), 0);
+}
+
+export function cleOptionsChoisies(options: OptionChoisie[] | null | undefined): string {
+  const norm = normaliserOptionsChoisies(options);
+  if (norm.length === 0) return "";
+  return norm
+    .map((o) => `${o.groupe}::${o.nom}::${o.prix_supplement_fdj}`)
+    .sort()
+    .join("|");
+}
+
+export function resumeOptionsChoisies(options: OptionChoisie[] | null | undefined): string {
+  const norm = normaliserOptionsChoisies(options);
+  if (norm.length === 0) return "";
+  return norm
+    .map((o) =>
+      o.prix_supplement_fdj > 0 ? `${o.nom} (+${formatFdj(o.prix_supplement_fdj)})` : o.nom,
+    )
+    .join(", ");
+}
 
 export const LIBELLE_PAIEMENT: Record<ModePaiement, string> = {
   dmoney: "D-Money",

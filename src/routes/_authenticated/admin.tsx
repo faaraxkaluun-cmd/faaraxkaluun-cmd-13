@@ -18,12 +18,14 @@ import {
   Hourglass,
   Ban,
   CloudOff,
+  Printer,
   RefreshCw,
   Users,
   UtensilsCrossed,
 } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
+import { TicketImpression } from "@/components/TicketImpression";
 import { GestionPlats } from "@/components/admin/GestionPlats";
 import { GestionBoutique } from "@/components/admin/GestionBoutique";
 import { MessageAbonnement } from "@/components/admin/MessageAbonnement";
@@ -51,10 +53,12 @@ import {
   LIBELLE_PAIEMENT,
   LIBELLE_STATUT,
   LIBELLE_STATUT_PAIEMENT,
+  resumeOptionsChoisies,
   type Commande,
   type LigneCommande,
   libelleTable,
 } from "@/lib/menu";
+import { useEspace } from "@/lib/use-espace";
 import {
   ecrireCacheCommandes,
   ecrireCacheLignes,
@@ -108,6 +112,7 @@ function correspond(commande: Commande, filtre: Filtre) {
 }
 
 function VueAdmin() {
+  const espace = useEspace();
   const [commandes, setCommandes] = useState<Commande[]>([]);
   const [lignes, setLignes] = useState<Record<string, LigneCommande[]>>({});
   const [chargement, setChargement] = useState(true);
@@ -119,6 +124,7 @@ function VueAdmin() {
   const [enAttente, setEnAttente] = useState(0);
   const [synchro, setSynchro] = useState(false);
   const [tablesOuvertes, setTablesOuvertes] = useState<Record<number, boolean>>({});
+  const [ticketCommande, setTicketCommande] = useState<Commande | null>(null);
   const [, setTick] = useState(0);
   const sonRef = useRef(son);
   sonRef.current = son;
@@ -497,6 +503,7 @@ function VueAdmin() {
                   lignes={lignes[commande.id] ?? []}
                   onMaj={majCommande}
                   onMajLocal={majLocal}
+                  onImprimer={setTicketCommande}
                 />
               ))
             )}
@@ -547,6 +554,7 @@ function VueAdmin() {
                             lignes={lignes[commande.id] ?? []}
                             onMaj={majCommande}
                             onMajLocal={majLocal}
+                            onImprimer={setTicketCommande}
                             compacte
                           />
                         ))}
@@ -559,6 +567,21 @@ function VueAdmin() {
           </section>
         )}
       </main>
+
+      <TicketImpression
+        ouvert={!!ticketCommande}
+        onFermer={() => setTicketCommande(null)}
+        commande={ticketCommande}
+        lignes={ticketCommande ? (lignes[ticketCommande.id] ?? []) : []}
+        restaurant={{
+          nom: espace?.restaurant?.nom ?? "Restaurant",
+          adresse: espace?.restaurant?.adresse ?? null,
+          telephone: espace?.restaurant?.telephone ?? null,
+        }}
+        modeInitial="client"
+        modesAutorises={["client", "cuisine"]}
+        formatInitial="80mm"
+      />
     </div>
   );
 }
@@ -576,12 +599,14 @@ function CarteCommande({
   lignes,
   onMaj,
   onMajLocal,
+  onImprimer,
   compacte = false,
 }: {
   commande: Commande;
   lignes: LigneCommande[];
   onMaj: (id: string, champs: ChampsMaj) => Promise<void>;
   onMajLocal: (id: string, champs: Partial<Commande>) => void;
+  onImprimer: (commande: Commande) => void;
   compacte?: boolean;
 }) {
   const validerMobile = useServerFn(validerPaiementMobile);
@@ -680,17 +705,23 @@ function CarteCommande({
         </Badge>
       </div>
 
-      <ul className="mt-4 space-y-1 border-t pt-3 text-sm">
-        {lignes.map((l) => (
-          <li key={l.id} className="flex justify-between gap-3">
-            <span>
-              <span className="font-semibold text-primary">{l.quantite}×</span> {l.nom_plat}
-            </span>
-            <span className="text-muted-foreground">
-              {formatFdj(l.prix_unitaire_fdj * l.quantite)}
-            </span>
-          </li>
-        ))}
+      <ul className="mt-4 space-y-1.5 border-t pt-3 text-sm">
+        {lignes.map((l) => {
+          const resume = resumeOptionsChoisies(l.options_choisies);
+          return (
+            <li key={l.id} className="flex justify-between gap-3">
+              <div className="min-w-0">
+                <span>
+                  <span className="font-semibold text-primary">{l.quantite}×</span> {l.nom_plat}
+                </span>
+                {resume ? <p className="pl-5 text-xs text-primary">{resume}</p> : null}
+              </div>
+              <span className="shrink-0 text-muted-foreground">
+                {formatFdj(l.prix_unitaire_fdj * l.quantite)}
+              </span>
+            </li>
+          );
+        })}
         {lignes.length === 0 ? (
           <li className="text-xs text-muted-foreground">Aucun détail enregistré.</li>
         ) : null}
@@ -708,6 +739,14 @@ function CarteCommande({
       ) : null}
 
       <div className="mt-4 flex flex-wrap gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          className="rounded-full"
+          onClick={() => onImprimer(commande)}
+        >
+          <Printer className="size-4" /> Imprimer ticket
+        </Button>
         {commande.statut === "nouvelle" ? (
           <Button
             variant="outline"

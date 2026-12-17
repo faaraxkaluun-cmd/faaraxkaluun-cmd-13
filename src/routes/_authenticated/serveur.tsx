@@ -8,12 +8,14 @@ import {
   ChefHat,
   Clock,
   CloudOff,
+  Printer,
   Radio,
   RefreshCw,
   UtensilsCrossed,
 } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
+import { TicketImpression } from "@/components/TicketImpression";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -37,11 +39,13 @@ import {
   LIBELLE_PAIEMENT,
   LIBELLE_STATUT,
   LIBELLE_STATUT_PAIEMENT,
+  resumeOptionsChoisies,
   type Commande,
   type LigneCommande,
   type StatutCommande,
   libelleTable,
 } from "@/lib/menu";
+import { useEspace } from "@/lib/use-espace";
 import {
   ecrireCacheCommandes,
   ecrireCacheLignes,
@@ -75,6 +79,7 @@ export const Route = createFileRoute("/_authenticated/serveur")({
 });
 
 function VueServeur() {
+  const espace = useEspace();
   const [commandes, setCommandes] = useState<Commande[]>([]);
   const [lignes, setLignes] = useState<Record<string, LigneCommande[]>>({});
   const [chargement, setChargement] = useState(true);
@@ -83,6 +88,7 @@ function VueServeur() {
   const [enAttente, setEnAttente] = useState(0);
   const [synchro, setSynchro] = useState(false);
   const [tablesOuvertes, setTablesOuvertes] = useState<Record<number, boolean>>({});
+  const [ticketCommande, setTicketCommande] = useState<Commande | null>(null);
   /** Derniers statuts connus, pour n'alerter qu'au passage réel en « Prête ». */
   const statutsRef = useRef<Record<string, StatutCommande>>({});
 
@@ -414,6 +420,7 @@ function VueServeur() {
                           commande={commande}
                           lignes={lignes[commande.id] ?? []}
                           onMaj={majCommande}
+                          onImprimer={setTicketCommande}
                         />
                       ))}
                     </div>
@@ -424,6 +431,21 @@ function VueServeur() {
           </section>
         )}
       </main>
+
+      <TicketImpression
+        ouvert={!!ticketCommande}
+        onFermer={() => setTicketCommande(null)}
+        commande={ticketCommande}
+        lignes={ticketCommande ? (lignes[ticketCommande.id] ?? []) : []}
+        restaurant={{
+          nom: espace?.restaurant?.nom ?? "Restaurant",
+          adresse: espace?.restaurant?.adresse ?? null,
+          telephone: espace?.restaurant?.telephone ?? null,
+        }}
+        modeInitial="cuisine"
+        modesAutorises={["cuisine", "client"]}
+        formatInitial="80mm"
+      />
     </div>
   );
 }
@@ -432,10 +454,12 @@ function CarteCommandeServeur({
   commande,
   lignes,
   onMaj,
+  onImprimer,
 }: {
   commande: Commande;
   lignes: LigneCommande[];
   onMaj: (id: string, champs: ChampsMaj) => Promise<void>;
+  onImprimer: (commande: Commande) => void;
 }) {
   const annulee = commande.statut === "annulee";
   const servie = commande.statut === "servie";
@@ -493,17 +517,23 @@ function CarteCommandeServeur({
         </div>
       </div>
 
-      <ul className="mt-3 space-y-1 border-t pt-3 text-sm">
-        {lignes.map((l) => (
-          <li key={l.id} className="flex justify-between gap-3">
-            <span>
-              <span className="font-semibold text-primary">{l.quantite}×</span> {l.nom_plat}
-            </span>
-            <span className="text-muted-foreground">
-              {formatFdj(l.prix_unitaire_fdj * l.quantite)}
-            </span>
-          </li>
-        ))}
+      <ul className="mt-3 space-y-1.5 border-t pt-3 text-sm">
+        {lignes.map((l) => {
+          const resume = resumeOptionsChoisies(l.options_choisies);
+          return (
+            <li key={l.id} className="flex justify-between gap-3">
+              <div className="min-w-0">
+                <span>
+                  <span className="font-semibold text-primary">{l.quantite}×</span> {l.nom_plat}
+                </span>
+                {resume ? <p className="pl-5 text-xs text-primary">{resume}</p> : null}
+              </div>
+              <span className="shrink-0 text-muted-foreground">
+                {formatFdj(l.prix_unitaire_fdj * l.quantite)}
+              </span>
+            </li>
+          );
+        })}
         {lignes.length === 0 ? (
           <li className="text-xs text-muted-foreground">Aucun détail enregistré.</li>
         ) : null}
@@ -517,6 +547,14 @@ function CarteCommandeServeur({
       ) : null}
 
       <div className="mt-4 flex flex-wrap gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          className="rounded-full"
+          onClick={() => onImprimer(commande)}
+        >
+          <Printer className="size-4" /> Imprimer ticket
+        </Button>
         {!terminee ? (
           <Button
             className="flex-1 rounded-full"

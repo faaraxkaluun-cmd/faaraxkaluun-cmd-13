@@ -9,9 +9,12 @@ import {
   Plus,
   Trash2,
   UtensilsCrossed,
+  SlidersHorizontal,
+  X,
 } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
+import type { Json } from "@/integrations/supabase/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -35,9 +38,23 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { formatFdj, type Categorie, type Plat } from "@/lib/menu";
+import {
+  formatFdj,
+  normaliserOptionsConfig,
+  type Categorie,
+  type GroupeOptionPlat,
+  type Plat,
+} from "@/lib/menu";
 import { envoyerPhotoPlat } from "@/lib/photo-plat";
 import { useEspace } from "@/lib/use-espace";
 import { suggererPhoto } from "@/lib/suggestion-photo";
@@ -55,15 +72,39 @@ const formulaireVide = {
   image_url: "",
 };
 
+function creerGroupeVide(type: "unique" | "multiple" = "unique"): GroupeOptionPlat {
+  return {
+    id: `grp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    nom: type === "unique" ? "Taille" : "Suppléments",
+    type,
+    obligatoire: type === "unique",
+    choix: [
+      {
+        id: `ch-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        nom: "",
+        prix_supplement_fdj: 0,
+      },
+    ],
+  };
+}
+
 export function GestionPlats() {
   const [categories, setCategories] = useState<Categorie[]>([]);
   const [plats, setPlats] = useState<Plat[]>([]);
   const [chargement, setChargement] = useState(true);
   const [envoi, setEnvoi] = useState(false);
   const [form, setForm] = useState(formulaireVide);
+  const [optionsForm, setOptionsForm] = useState<GroupeOptionPlat[]>([]);
   const [photoEnvoi, setPhotoEnvoi] = useState<string | null>(null);
   const [suggestion, setSuggestion] = useState<string | null>(null);
   const [recherche, setRecherche] = useState(false);
+
+  const [platEdition, setPlatEdition] = useState<Plat | null>(null);
+  const [nomEdition, setNomEdition] = useState("");
+  const [descEdition, setDescEdition] = useState("");
+  const [optionsEdition, setOptionsEdition] = useState<GroupeOptionPlat[]>([]);
+  const [sauveEdition, setSauveEdition] = useState(false);
+
   const espace = useEspace();
 
   async function chercherSuggestion() {
@@ -133,6 +174,7 @@ export function GestionPlats() {
     setEnvoi(true);
     const categorie = categories.find((c) => c.id === form.categorie_id);
     const ordre = plats.filter((p) => p.categorie_id === form.categorie_id).length;
+    const optionsNettoyees = normaliserOptionsConfig(optionsForm);
     const { data, error } = await supabase
       .from("plats")
       .insert({
@@ -143,6 +185,7 @@ export function GestionPlats() {
         categorie_id: form.categorie_id,
         image_url: form.image_url.trim() || null,
         ordre,
+        options_config: optionsNettoyees as unknown as Json,
       })
       .select()
       .single();
@@ -153,9 +196,51 @@ export function GestionPlats() {
     }
     setPlats((actuel) => [...actuel, data as Plat]);
     setForm(formulaireVide);
+    setOptionsForm([]);
     toast.success(`« ${form.nom.trim()} » ajouté au menu`, {
       description: categorie ? `Catégorie : ${categorie.nom}` : undefined,
     });
+  }
+
+  function ouvrirEdition(plat: Plat) {
+    setPlatEdition(plat);
+    setNomEdition(plat.nom);
+    setDescEdition(plat.description ?? "");
+    setOptionsEdition(normaliserOptionsConfig(plat.options_config));
+  }
+
+  async function enregistrerEdition(e: React.FormEvent) {
+    e.preventDefault();
+    if (!platEdition || nomEdition.trim().length < 2 || sauveEdition) return;
+    setSauveEdition(true);
+    const optionsNettoyees = normaliserOptionsConfig(optionsEdition);
+    const { error } = await supabase
+      .from("plats")
+      .update({
+        nom: nomEdition.trim(),
+        description: descEdition.trim() || null,
+        options_config: optionsNettoyees as unknown as Json,
+      })
+      .eq("id", platEdition.id);
+    setSauveEdition(false);
+    if (error) {
+      toast.error("Modification impossible.", { description: error.message });
+      return;
+    }
+    setPlats((actuel) =>
+      actuel.map((p) =>
+        p.id === platEdition.id
+          ? {
+              ...p,
+              nom: nomEdition.trim(),
+              description: descEdition.trim() || null,
+              options_config: optionsNettoyees,
+            }
+          : p,
+      ),
+    );
+    toast.success(`« ${nomEdition.trim()} » mis à jour`);
+    setPlatEdition(null);
   }
 
   async function basculerDisponible(plat: Plat, disponible: boolean) {
@@ -364,6 +449,8 @@ export function GestionPlats() {
           />
         )}
 
+        <EditeurOptionsPlat groupes={optionsForm} onChange={setOptionsForm} />
+
         <Button type="submit" className="w-full rounded-full" disabled={!valide || envoi}>
           {envoi ? <Loader2 className="size-4 animate-spin" /> : <ImagePlus className="size-4" />}
           Ajouter au menu
@@ -384,107 +471,395 @@ export function GestionPlats() {
                 {categorie.nom}
               </div>
               <ul className="divide-y">
-                {liste.map((plat) => (
-                  <li key={plat.id} className="flex items-center gap-3 p-3">
-                    {resoudreImagePlat(plat.image_url) ? (
-                      <img
-                        src={resoudreImagePlat(plat.image_url) ?? ""}
-                        alt={plat.nom}
-                        className="size-12 rounded-xl object-cover"
-                        loading="lazy"
-                      />
-                    ) : (
-                      <span className="grid size-12 place-items-center rounded-xl bg-secondary text-muted-foreground">
-                        <UtensilsCrossed className="size-5" />
-                      </span>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <p
-                        className={cn(
-                          "truncate font-medium",
-                          !plat.disponible && "text-muted-foreground line-through",
-                        )}
-                      >
-                        {plat.nom}
-                      </p>
-                      <label className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-                        <Input
-                          type="number"
-                          min={0}
-                          defaultValue={plat.prix_fdj}
-                          aria-label={`Prix de ${plat.nom}`}
-                          className="h-7 w-24 text-xs"
-                          onBlur={(e) => void changerPrix(plat, e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-                          }}
+                {liste.map((plat) => {
+                  const nbGroupes = normaliserOptionsConfig(plat.options_config).length;
+                  return (
+                    <li key={plat.id} className="flex flex-wrap items-center gap-3 p-3">
+                      {resoudreImagePlat(plat.image_url) ? (
+                        <img
+                          src={resoudreImagePlat(plat.image_url) ?? ""}
+                          alt={plat.nom}
+                          className="size-12 rounded-xl object-cover"
+                          loading="lazy"
                         />
-                        FDJ
-                      </label>
-                    </div>
-                    <Button size="icon" variant="ghost" aria-label={`Photo de ${plat.nom}`} asChild>
-                      <label className="cursor-pointer">
-                        {photoEnvoi === plat.id ? (
-                          <Loader2 className="size-4 animate-spin" />
-                        ) : (
-                          <Camera className="size-4" />
-                        )}
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="sr-only"
-                          onChange={(e) => {
-                            void televerser(e.target.files?.[0], plat);
-                            e.target.value = "";
-                          }}
-                        />
-                      </label>
-                    </Button>
-                    <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                      {plat.disponible ? "Dispo" : "Épuisé"}
-                      <Switch
-                        checked={plat.disponible}
-                        onCheckedChange={(v) => void basculerDisponible(plat, v)}
-                        aria-label={`Disponibilité de ${plat.nom}`}
-                      />
-                    </label>
-                    <AlertDialog>
-                      <AlertDialogTrigger asChild>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          className="text-destructive hover:bg-destructive/10"
-                          aria-label={`Supprimer ${plat.nom}`}
+                      ) : (
+                        <span className="grid size-12 place-items-center rounded-xl bg-secondary text-muted-foreground">
+                          <UtensilsCrossed className="size-5" />
+                        </span>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p
+                          className={cn(
+                            "truncate font-medium",
+                            !plat.disponible && "text-muted-foreground line-through",
+                          )}
                         >
-                          <Trash2 className="size-4" />
-                        </Button>
-                      </AlertDialogTrigger>
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>Supprimer « {plat.nom} » ?</AlertDialogTitle>
-                          <AlertDialogDescription>
-                            Le plat sera retiré définitivement du menu. Les commandes déjà passées
-                            conservent leur historique.
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>Annuler</AlertDialogCancel>
-                          <AlertDialogAction
-                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                            onClick={() => void supprimerPlat(plat)}
+                          {plat.nom}
+                        </p>
+                        <div className="mt-1 flex flex-wrap items-center gap-2">
+                          <label className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <Input
+                              type="number"
+                              min={0}
+                              defaultValue={plat.prix_fdj}
+                              aria-label={`Prix de ${plat.nom}`}
+                              className="h-7 w-24 text-xs"
+                              onBlur={(e) => void changerPrix(plat, e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+                              }}
+                            />
+                            FDJ
+                          </label>
+                          {nbGroupes > 0 ? (
+                            <span className="text-xs font-medium text-primary">
+                              {nbGroupes} groupe{nbGroupes > 1 ? "s" : ""} d'options
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="rounded-full text-xs"
+                        onClick={() => ouvrirEdition(plat)}
+                      >
+                        <SlidersHorizontal className="size-3.5" />
+                        Options
+                      </Button>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        aria-label={`Photo de ${plat.nom}`}
+                        asChild
+                      >
+                        <label className="cursor-pointer">
+                          {photoEnvoi === plat.id ? (
+                            <Loader2 className="size-4 animate-spin" />
+                          ) : (
+                            <Camera className="size-4" />
+                          )}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="sr-only"
+                            onChange={(e) => {
+                              void televerser(e.target.files?.[0], plat);
+                              e.target.value = "";
+                            }}
+                          />
+                        </label>
+                      </Button>
+                      <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                        {plat.disponible ? "Dispo" : "Épuisé"}
+                        <Switch
+                          checked={plat.disponible}
+                          onCheckedChange={(v) => void basculerDisponible(plat, v)}
+                          aria-label={`Disponibilité de ${plat.nom}`}
+                        />
+                      </label>
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="text-destructive hover:bg-destructive/10"
+                            aria-label={`Supprimer ${plat.nom}`}
                           >
-                            Supprimer
-                          </AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
-                  </li>
-                ))}
+                            <Trash2 className="size-4" />
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>Supprimer « {plat.nom} » ?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              Le plat sera retiré définitivement du menu. Les commandes déjà passées
+                              conservent leur historique.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>Annuler</AlertDialogCancel>
+                            <AlertDialogAction
+                              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                              onClick={() => void supprimerPlat(plat)}
+                            >
+                              Supprimer
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           );
         })}
       </section>
+
+      <Dialog open={!!platEdition} onOpenChange={(v) => !v && setPlatEdition(null)}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto rounded-3xl sm:max-w-xl">
+          <form onSubmit={enregistrerEdition} className="space-y-4">
+            <DialogHeader>
+              <DialogTitle className="font-display text-xl font-bold">
+                Modifier « {platEdition?.nom} »
+              </DialogTitle>
+              <DialogDescription>
+                Ajustez le nom, la description ou les tailles, options et suppléments de ce plat.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-plat-nom">Nom du plat *</Label>
+              <Input
+                id="edit-plat-nom"
+                value={nomEdition}
+                onChange={(e) => setNomEdition(e.target.value)}
+                maxLength={80}
+                required
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-plat-desc">Description</Label>
+              <Textarea
+                id="edit-plat-desc"
+                value={descEdition}
+                onChange={(e) => setDescEdition(e.target.value)}
+                maxLength={300}
+                rows={2}
+              />
+            </div>
+
+            <EditeurOptionsPlat groupes={optionsEdition} onChange={setOptionsEdition} />
+
+            <DialogFooter className="gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="rounded-full"
+                onClick={() => setPlatEdition(null)}
+              >
+                Annuler
+              </Button>
+              <Button
+                type="submit"
+                className="rounded-full"
+                disabled={nomEdition.trim().length < 2 || sauveEdition}
+              >
+                {sauveEdition ? <Loader2 className="size-4 animate-spin" /> : null}
+                Enregistrer
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function EditeurOptionsPlat({
+  groupes,
+  onChange,
+}: {
+  groupes: GroupeOptionPlat[];
+  onChange: (suivant: GroupeOptionPlat[]) => void;
+}) {
+  function ajouterGroupe(type: "unique" | "multiple") {
+    onChange([...groupes, creerGroupeVide(type)]);
+  }
+
+  function majGroupe(index: number, patch: Partial<GroupeOptionPlat>) {
+    onChange(groupes.map((g, i) => (i === index ? { ...g, ...patch } : g)));
+  }
+
+  function supprimerGroupe(index: number) {
+    onChange(groupes.filter((_, i) => i !== index));
+  }
+
+  function ajouterChoix(groupeIndex: number) {
+    onChange(
+      groupes.map((g, i) =>
+        i === groupeIndex
+          ? {
+              ...g,
+              choix: [
+                ...g.choix,
+                {
+                  id: `ch-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                  nom: "",
+                  prix_supplement_fdj: 0,
+                },
+              ],
+            }
+          : g,
+      ),
+    );
+  }
+
+  function majChoix(
+    groupeIndex: number,
+    choixIndex: number,
+    patch: { nom?: string; prix_supplement_fdj?: number },
+  ) {
+    onChange(
+      groupes.map((g, i) =>
+        i === groupeIndex
+          ? {
+              ...g,
+              choix: g.choix.map((c, j) => (j === choixIndex ? { ...c, ...patch } : c)),
+            }
+          : g,
+      ),
+    );
+  }
+
+  function supprimerChoix(groupeIndex: number, choixIndex: number) {
+    onChange(
+      groupes.map((g, i) =>
+        i === groupeIndex ? { ...g, choix: g.choix.filter((_, j) => j !== choixIndex) } : g,
+      ),
+    );
+  }
+
+  return (
+    <div className="space-y-3 rounded-2xl border bg-secondary/25 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p className="flex items-center gap-1.5 text-sm font-bold">
+            <SlidersHorizontal className="size-4 text-primary" />
+            Options, tailles et suppléments
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Ex. Portion (Normale / Grande +500 FDJ), Cuisson ou Suppléments optionnels.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="rounded-full text-xs"
+            onClick={() => ajouterGroupe("unique")}
+          >
+            <Plus className="size-3.5" /> Choix unique
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="rounded-full text-xs"
+            onClick={() => ajouterGroupe("multiple")}
+          >
+            <Plus className="size-3.5" /> Suppléments multiples
+          </Button>
+        </div>
+      </div>
+
+      {groupes.length > 0 ? (
+        <div className="space-y-3">
+          {groupes.map((grp, gi) => (
+            <div key={grp.id} className="space-y-3 rounded-xl border bg-background p-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <Input
+                  value={grp.nom}
+                  onChange={(e) => majGroupe(gi, { nom: e.target.value })}
+                  placeholder="Nom du groupe (ex. Taille, Cuisson)"
+                  className="h-8 flex-1 text-sm font-medium"
+                />
+                <select
+                  value={grp.type}
+                  onChange={(e) => {
+                    const type = e.target.value === "multiple" ? "multiple" : "unique";
+                    majGroupe(gi, {
+                      type,
+                      obligatoire: type === "multiple" ? false : grp.obligatoire,
+                    });
+                  }}
+                  aria-label="Type de sélection"
+                  className="h-8 rounded-md border bg-background px-2 text-xs font-medium"
+                >
+                  <option value="unique">Choix unique</option>
+                  <option value="multiple">Choix multiple</option>
+                </select>
+                <label className="flex cursor-pointer items-center gap-1.5 text-xs">
+                  <Switch
+                    checked={grp.obligatoire}
+                    onCheckedChange={(v) => majGroupe(gi, { obligatoire: v })}
+                    className="scale-75"
+                  />
+                  Obligatoire
+                </label>
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  className="size-8 text-destructive hover:bg-destructive/10"
+                  onClick={() => supprimerGroupe(gi)}
+                  aria-label="Supprimer ce groupe"
+                >
+                  <Trash2 className="size-3.5" />
+                </Button>
+              </div>
+
+              <div className="space-y-2 pl-1">
+                {grp.choix.map((ch, ci) => (
+                  <div key={ch.id} className="flex items-center gap-2">
+                    <Input
+                      value={ch.nom}
+                      onChange={(e) => majChoix(gi, ci, { nom: e.target.value })}
+                      placeholder="Ex. Grande portion, Extra fromage"
+                      className="h-8 flex-1 text-xs"
+                    />
+                    <div className="flex items-center gap-1">
+                      <span className="text-xs text-muted-foreground">+</span>
+                      <Input
+                        type="number"
+                        min={0}
+                        step={50}
+                        value={ch.prix_supplement_fdj}
+                        onChange={(e) =>
+                          majChoix(gi, ci, {
+                            prix_supplement_fdj: Math.max(
+                              0,
+                              Math.round(Number(e.target.value) || 0),
+                            ),
+                          })
+                        }
+                        aria-label="Supplément en FDJ"
+                        className="h-8 w-20 text-xs"
+                      />
+                      <span className="text-xs text-muted-foreground">FDJ</span>
+                    </div>
+                    {grp.choix.length > 1 ? (
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        className="size-7 text-muted-foreground hover:text-destructive"
+                        onClick={() => supprimerChoix(gi, ci)}
+                        aria-label="Retirer ce choix"
+                      >
+                        <X className="size-3.5" />
+                      </Button>
+                    ) : null}
+                  </div>
+                ))}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 px-2 text-xs text-primary"
+                  onClick={() => ajouterChoix(gi)}
+                >
+                  <Plus className="size-3" /> Ajouter un choix
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }

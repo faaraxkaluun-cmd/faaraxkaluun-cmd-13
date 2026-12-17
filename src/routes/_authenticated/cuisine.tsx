@@ -1,9 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, Bell, ChefHat, CloudOff, Flame, Radio, Timer } from "lucide-react";
+import { ArrowLeft, Bell, ChefHat, CloudOff, Flame, Printer, Radio, Timer } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
+import { TicketImpression } from "@/components/TicketImpression";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -12,11 +13,13 @@ import {
   heureCourte,
   jouerBip,
   LIBELLE_STATUT,
+  normaliserOptionsChoisies,
   type Commande,
   type LigneCommande,
   type StatutCommande,
   libelleTable,
 } from "@/lib/menu";
+import { useEspace } from "@/lib/use-espace";
 
 export const Route = createFileRoute("/_authenticated/cuisine")({
   head: () => ({
@@ -71,12 +74,14 @@ function chrono(iso: string, maintenant: number) {
 }
 
 function EcranCuisine() {
+  const espace = useEspace();
   const [commandes, setCommandes] = useState<Commande[]>([]);
   const [lignes, setLignes] = useState<Record<string, LigneCommande[]>>({});
   const [chargement, setChargement] = useState(true);
   const [connecte, setConnecte] = useState(false);
   const [enLigne, setEnLigne] = useState(true);
   const [maintenant, setMaintenant] = useState(() => Date.now());
+  const [ticketCommande, setTicketCommande] = useState<Commande | null>(null);
 
   // Chronomètres dynamiques.
   useEffect(() => {
@@ -305,6 +310,7 @@ function EcranCuisine() {
                           lignes={lignes[commande.id] ?? []}
                           maintenant={maintenant}
                           onMaj={majStatut}
+                          onImprimer={setTicketCommande}
                         />
                       ))
                     )}
@@ -315,6 +321,21 @@ function EcranCuisine() {
           </div>
         )}
       </main>
+
+      <TicketImpression
+        ouvert={!!ticketCommande}
+        onFermer={() => setTicketCommande(null)}
+        commande={ticketCommande}
+        lignes={ticketCommande ? (lignes[ticketCommande.id] ?? []) : []}
+        restaurant={{
+          nom: espace?.restaurant?.nom ?? "Cuisine",
+          adresse: espace?.restaurant?.adresse ?? null,
+          telephone: espace?.restaurant?.telephone ?? null,
+        }}
+        modeInitial="cuisine"
+        modesAutorises={["cuisine"]}
+        formatInitial="80mm"
+      />
     </div>
   );
 }
@@ -345,11 +366,13 @@ function CarteCuisine({
   lignes,
   maintenant,
   onMaj,
+  onImprimer,
 }: {
   commande: Commande;
   lignes: LigneCommande[];
   maintenant: number;
   onMaj: (commande: Commande, statut: StatutCommande) => Promise<void>;
+  onImprimer: (commande: Commande) => void;
 }) {
   const minutes = minutesEcoulees(commande.created_at, maintenant);
   const alerte = minutes >= SEUIL_ROUGE ? "rouge" : minutes >= SEUIL_ORANGE ? "orange" : null;
@@ -397,15 +420,30 @@ function CarteCuisine({
         </div>
       </div>
 
-      <ul className="mt-3 space-y-1.5 border-t pt-3">
-        {lignes.map((l) => (
-          <li key={l.id} className="flex items-baseline gap-2 text-lg font-semibold">
-            <span className="grid min-w-9 place-items-center rounded-lg bg-primary/15 px-2 py-0.5 font-display text-base text-primary">
-              {l.quantite}×
-            </span>
-            <span>{l.nom_plat}</span>
-          </li>
-        ))}
+      <ul className="mt-3 space-y-2 border-t pt-3">
+        {lignes.map((l) => {
+          const opts = normaliserOptionsChoisies(l.options_choisies);
+          return (
+            <li key={l.id} className="flex items-start gap-2">
+              <span className="grid min-w-9 place-items-center rounded-lg bg-primary/15 px-2 py-0.5 font-display text-base font-bold text-primary">
+                {l.quantite}×
+              </span>
+              <div className="min-w-0 flex-1">
+                <span className="block text-lg font-semibold leading-snug">{l.nom_plat}</span>
+                {opts.length > 0 ? (
+                  <ul className="mt-0.5 space-y-0.5 text-sm font-semibold text-primary">
+                    {opts.map((o, idx) => (
+                      <li key={`${l.id}-kopt-${idx}`}>
+                        ▸ {o.groupe ? `${o.groupe} : ` : ""}
+                        {o.nom}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            </li>
+          );
+        })}
         {lignes.length === 0 ? (
           <li className="text-sm text-muted-foreground">Détail en cours de chargement…</li>
         ) : null}
@@ -418,10 +456,19 @@ function CarteCuisine({
         </p>
       ) : null}
 
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
         <Badge variant="outline" className="rounded-full text-xs">
           {LIBELLE_STATUT[commande.statut]}
         </Badge>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="rounded-full text-xs"
+          onClick={() => onImprimer(commande)}
+        >
+          <Printer className="size-3.5" /> Imprimer ticket
+        </Button>
       </div>
 
       {commande.statut === "nouvelle" ? (

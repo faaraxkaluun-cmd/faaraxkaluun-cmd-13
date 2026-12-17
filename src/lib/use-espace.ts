@@ -8,6 +8,8 @@ export type RestaurantCourant = {
   nom: string;
   slug: string;
   logo_url: string | null;
+  adresse: string | null;
+  telephone: string | null;
   statut_abonnement: string;
 };
 
@@ -36,7 +38,7 @@ export function useEspace(): EspaceCourant | null {
       if (p.restaurant_id) {
         const { data: r } = await supabase
           .from("restaurants")
-          .select("id, nom, slug, logo_url, statut_abonnement")
+          .select("id, nom, slug, logo_url, adresse, telephone, statut_abonnement")
           .eq("id", p.restaurant_id)
           .maybeSingle();
         restaurant = r ?? null;

@@ -1,4 +1,11 @@
 // In-memory / local storage mock Supabase client for standalone preview & development
+import {
+  normaliserOptionsChoisies,
+  normaliserOptionsConfig,
+  supplementOptionsFdj,
+  type GroupeOptionPlat,
+  type OptionChoisie,
+} from "@/lib/menu";
 
 export interface MockCategory {
   id: string;
@@ -19,6 +26,7 @@ export interface MockPlat {
   image_url: string | null;
   disponible: boolean;
   ordre: number;
+  options_config?: GroupeOptionPlat[];
   created_at: string;
 }
 
@@ -52,6 +60,7 @@ export interface MockLigneCommande {
   nom_plat: string;
   quantite: number;
   prix_unitaire_fdj: number;
+  options_choisies?: OptionChoisie[];
   created_at: string;
 }
 
@@ -182,6 +191,28 @@ const DEFAULT_PLATS: MockPlat[] = [
     image_url: "/src/assets/images/dish_skoudehkaris_1797461103758.jpg",
     disponible: true,
     ordre: 1,
+    options_config: [
+      {
+        id: "grp-taille-skoudeh",
+        nom: "Portion",
+        type: "unique",
+        obligatoire: true,
+        choix: [
+          { id: "ch-normale", nom: "Normale", prix_supplement_fdj: 0 },
+          { id: "ch-grande", nom: "Grande portion", prix_supplement_fdj: 500 },
+        ],
+      },
+      {
+        id: "grp-supp-skoudeh",
+        nom: "Suppléments",
+        type: "multiple",
+        obligatoire: false,
+        choix: [
+          { id: "ch-viande", nom: "Double viande", prix_supplement_fdj: 600 },
+          { id: "ch-piment", nom: "Sauce pimentée maison", prix_supplement_fdj: 150 },
+        ],
+      },
+    ],
     created_at: new Date().toISOString(),
   },
   {
@@ -242,6 +273,28 @@ const DEFAULT_PLATS: MockPlat[] = [
     image_url: "/src/assets/images/dish_brochettes_boeuf_1797461105168.jpg",
     disponible: true,
     ordre: 2,
+    options_config: [
+      {
+        id: "grp-cuisson",
+        nom: "Cuisson",
+        type: "unique",
+        obligatoire: true,
+        choix: [
+          { id: "ch-apoint", nom: "À point", prix_supplement_fdj: 0 },
+          { id: "ch-biencuite", nom: "Bien cuite", prix_supplement_fdj: 0 },
+        ],
+      },
+      {
+        id: "grp-accomp",
+        nom: "Accompagnement extra",
+        type: "multiple",
+        obligatoire: false,
+        choix: [
+          { id: "ch-riz", nom: "Riz parfumé", prix_supplement_fdj: 250 },
+          { id: "ch-fromage", nom: "Sauce fromage", prix_supplement_fdj: 200 },
+        ],
+      },
+    ],
     created_at: new Date().toISOString(),
   },
   {
@@ -406,6 +459,7 @@ const DEFAULT_LIGNES: MockLigneCommande[] = [
     nom_plat: "Skoudehkaris",
     quantite: 1,
     prix_unitaire_fdj: 1800,
+    options_choisies: [{ groupe: "Portion", nom: "Normale", prix_supplement_fdj: 0 }],
     created_at: new Date(now - 1000 * 60 * 5).toISOString(),
   },
   {
@@ -416,6 +470,7 @@ const DEFAULT_LIGNES: MockLigneCommande[] = [
     nom_plat: "Jus de mangue frais",
     quantite: 1,
     prix_unitaire_fdj: 600,
+    options_choisies: [],
     created_at: new Date(now - 1000 * 60 * 5).toISOString(),
   },
   {
@@ -426,6 +481,7 @@ const DEFAULT_LIGNES: MockLigneCommande[] = [
     nom_plat: "Brochettes de bœuf",
     quantite: 1,
     prix_unitaire_fdj: 1700,
+    options_choisies: [{ groupe: "Cuisson", nom: "À point", prix_supplement_fdj: 0 }],
     created_at: new Date(now - 1000 * 60 * 14).toISOString(),
   },
   {
@@ -603,14 +659,38 @@ class MockDatabase {
           const defaultImages = new Map(
             DEFAULT_PLATS.filter((d) => d.image_url).map((d) => [d.id, d.image_url]),
           );
-          this.data.plats = parsed.plats.map((p) =>
-            !p.image_url && defaultImages.has(p.id)
-              ? { ...p, image_url: defaultImages.get(p.id) ?? null }
-              : p,
+          const defaultOptions = new Map(
+            DEFAULT_PLATS.filter((d) => d.options_config?.length).map((d) => [
+              d.id,
+              d.options_config,
+            ]),
           );
+          this.data.plats = parsed.plats.map((p) => ({
+            ...p,
+            image_url:
+              !p.image_url && defaultImages.has(p.id)
+                ? (defaultImages.get(p.id) ?? null)
+                : p.image_url,
+            options_config:
+              p.options_config !== undefined ? p.options_config : (defaultOptions.get(p.id) ?? []),
+          }));
         }
         if (parsed.commandes?.length) this.data.commandes = parsed.commandes;
-        if (parsed.lignes_commande?.length) this.data.lignes_commande = parsed.lignes_commande;
+        if (parsed.lignes_commande?.length) {
+          const defaultLignesOpts = new Map(
+            DEFAULT_LIGNES.filter((l) => l.options_choisies?.length).map((l) => [
+              l.id,
+              l.options_choisies,
+            ]),
+          );
+          this.data.lignes_commande = parsed.lignes_commande.map((l) => ({
+            ...l,
+            options_choisies:
+              l.options_choisies !== undefined
+                ? l.options_choisies
+                : (defaultLignesOpts.get(l.id) ?? []),
+          }));
+        }
         if (parsed.offres) this.data.offres = parsed.offres;
         if (parsed.paiements) this.data.paiements = parsed.paiements;
         if (parsed.profiles?.length) this.data.profiles = parsed.profiles;
@@ -947,6 +1027,7 @@ class MockQueryBuilder<
                 image_url: null,
                 disponible: true,
                 ordre: 0,
+                options_config: [],
               }
             : this.tableName === "offres"
               ? {
@@ -974,9 +1055,28 @@ class MockQueryBuilder<
         delete cleanItem["jeton_suivi"];
         const plats = mockDb.getTable<MockPlat>("plats");
         const plat = plats.find((p) => p.id === cleanItem["plat_id"]);
+        const optionsDemandees = normaliserOptionsChoisies(cleanItem["options_choisies"]);
         if (plat) {
+          const config = normaliserOptionsConfig(plat.options_config);
+          const optionsValidees: OptionChoisie[] =
+            config.length > 0
+              ? optionsDemandees.map((opt) => {
+                  const grp = config.find((g) => g.nom === opt.groupe);
+                  const choix = grp?.choix.find((c) => c.nom === opt.nom);
+                  return {
+                    groupe: opt.groupe,
+                    nom: opt.nom,
+                    prix_supplement_fdj: choix
+                      ? choix.prix_supplement_fdj
+                      : opt.prix_supplement_fdj,
+                  };
+                })
+              : optionsDemandees;
           cleanItem["nom_plat"] = plat.nom;
-          cleanItem["prix_unitaire_fdj"] = plat.prix_fdj;
+          cleanItem["options_choisies"] = optionsValidees;
+          cleanItem["prix_unitaire_fdj"] = plat.prix_fdj + supplementOptionsFdj(optionsValidees);
+        } else {
+          cleanItem["options_choisies"] = optionsDemandees;
         }
       }
 
