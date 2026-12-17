@@ -20,14 +20,18 @@ import {
   CloudOff,
   Printer,
   RefreshCw,
+  Tag,
   Users,
   UtensilsCrossed,
+  BarChart3,
 } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { TicketImpression } from "@/components/TicketImpression";
 import { GestionPlats } from "@/components/admin/GestionPlats";
 import { GestionBoutique } from "@/components/admin/GestionBoutique";
+import { GestionPromosFidelite } from "@/components/admin/GestionPromosFidelite";
+import { RapportsFinanciers } from "@/components/admin/RapportsFinanciers";
 import { MessageAbonnement } from "@/components/admin/MessageAbonnement";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -93,7 +97,7 @@ export const Route = createFileRoute("/_authenticated/admin")({
 });
 
 type Filtre = "toutes" | "en_attente" | "paye" | "servie" | "annulee";
-type Onglet = "direct" | "historique" | "menu" | "boutique";
+type Onglet = "direct" | "historique" | "menu" | "boutique" | "promos" | "rapports";
 
 const FILTRES: [Filtre, string][] = [
   ["toutes", "Toutes"],
@@ -134,7 +138,14 @@ function VueAdmin() {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       const tab = params.get("tab");
-      if (tab === "menu" || tab === "boutique" || tab === "historique" || tab === "direct") {
+      if (
+        tab === "menu" ||
+        tab === "boutique" ||
+        tab === "historique" ||
+        tab === "direct" ||
+        tab === "promos" ||
+        tab === "rapports"
+      ) {
         setOnglet(tab as Onglet);
       }
     }
@@ -430,13 +441,15 @@ function VueAdmin() {
           <StatCard label="Servies" valeur={String(compteurs.servie)} icone={CheckCheck} />
         </section>
 
-        <div className="flex flex-wrap gap-2 rounded-full border bg-card p-1">
+        <div className="flex flex-wrap gap-2 rounded-3xl border bg-card p-1.5 sm:rounded-full">
           {(
             [
               ["direct", "Service en cours", LayoutList],
               ["historique", "Historique par table", History],
               ["menu", "Menu", UtensilsCrossed],
               ["boutique", "Boutique", UtensilsCrossed],
+              ["promos", "Codes promo & Fidélité", Tag],
+              ["rapports", "Rapports financiers", BarChart3],
             ] as [Onglet, string, typeof History][]
           ).map(([valeur, libelle, Icone]) => (
             <button
@@ -444,16 +457,16 @@ function VueAdmin() {
               type="button"
               onClick={() => setOnglet(valeur)}
               className={cn(
-                "inline-flex flex-1 items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors",
+                "inline-flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-medium transition-colors sm:text-sm",
                 onglet === valeur ? "bg-primary text-primary-foreground" : "hover:bg-secondary",
               )}
             >
-              <Icone className="size-4" /> {libelle}
+              <Icone className="size-4 shrink-0" /> {libelle}
             </button>
           ))}
         </div>
 
-        {onglet !== "menu" && onglet !== "boutique" && (
+        {(onglet === "direct" || onglet === "historique") && (
           <div className="flex flex-wrap gap-2">
             {FILTRES.map(([valeur, libelle]) => (
               <button
@@ -481,7 +494,11 @@ function VueAdmin() {
           </div>
         )}
 
-        {onglet === "boutique" ? (
+        {onglet === "rapports" ? (
+          <RapportsFinanciers />
+        ) : onglet === "promos" ? (
+          <GestionPromosFidelite />
+        ) : onglet === "boutique" ? (
           <GestionBoutique />
         ) : onglet === "menu" ? (
           <GestionPlats />

@@ -439,16 +439,50 @@ function ContenuTicket({
       </div>
 
       <div className="border-b border-dashed border-black py-2">
+        {(commande.remise_fdj ?? 0) > 0 ? (
+          <div className="mb-1 flex justify-between text-xs">
+            <span>Sous-total</span>
+            <span className="tabular-nums">
+              {formatFdj(commande.total_fdj + (commande.remise_fdj ?? 0) - fraisLivraison)}
+            </span>
+          </div>
+        ) : null}
         {fraisLivraison > 0 ? (
           <div className="mb-1 flex justify-between text-xs">
             <span>Frais de livraison</span>
             <span className="tabular-nums">{formatFdj(fraisLivraison)}</span>
           </div>
         ) : null}
+        {(commande.remise_fdj ?? 0) > 0 ? (
+          <div className="mb-1 flex justify-between text-xs font-semibold">
+            <span>
+              Remise
+              {commande.code_promo_utilise ? ` (${commande.code_promo_utilise})` : ""}
+              {commande.fidelite_utilisee ? " (Fidélité)" : ""}
+            </span>
+            <span className="tabular-nums">-{formatFdj(commande.remise_fdj ?? 0)}</span>
+          </div>
+        ) : null}
         <div className={cn("flex justify-between font-black", est58 ? "text-sm" : "text-base")}>
           <span>TOTAL</span>
           <span className="tabular-nums">{formatFdj(commande.total_fdj)}</span>
         </div>
+        {(commande.montant_paye_fdj ?? 0) > 0 && commande.statut_paiement !== "paye" ? (
+          <div className="mt-1 space-y-0.5 text-[11px]">
+            <div className="flex justify-between">
+              <span>Déjà payé</span>
+              <span className="tabular-nums font-semibold">
+                {formatFdj(Math.min(commande.total_fdj, commande.montant_paye_fdj ?? 0))}
+              </span>
+            </div>
+            <div className="flex justify-between font-bold">
+              <span>Reste à payer</span>
+              <span className="tabular-nums">
+                {formatFdj(Math.max(0, commande.total_fdj - (commande.montant_paye_fdj ?? 0)))}
+              </span>
+            </div>
+          </div>
+        ) : null}
       </div>
 
       <div className="border-b border-dashed border-black py-2 text-[11px]">

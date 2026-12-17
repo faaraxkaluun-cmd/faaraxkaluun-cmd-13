@@ -1,10 +1,13 @@
 // In-memory / local storage mock Supabase client for standalone preview & development
 import {
+  calculerRemiseFdj,
   normaliserOptionsChoisies,
   normaliserOptionsConfig,
+  normaliserTelephoneClient,
   supplementOptionsFdj,
   type GroupeOptionPlat,
   type OptionChoisie,
+  type TypeRemise,
 } from "@/lib/menu";
 
 export interface MockCategory {
@@ -62,6 +65,48 @@ export interface MockCommande {
   reference_paiement: string | null;
   telephone_paiement: string | null;
   paiement_verifie_at: string | null;
+  montant_paye_fdj: number;
+  code_promo_utilise: string | null;
+  remise_fdj: number;
+  fidelite_utilisee: boolean;
+}
+
+export interface MockPaiementAddition {
+  id: string;
+  commande_id: string;
+  restaurant_id: string;
+  montant_fdj: number;
+  mode_paiement: "dmoney" | "waafi" | "especes";
+  reference: string | null;
+  payeur_label: string | null;
+  created_at: string;
+}
+
+export interface MockCodePromo {
+  id: string;
+  restaurant_id: string;
+  code: string;
+  type_remise: TypeRemise;
+  valeur_remise: number;
+  minimum_commande_fdj: number;
+  date_fin: string | null;
+  max_utilisations: number | null;
+  utilisations_actuelles: number;
+  actif: boolean;
+  created_at: string;
+}
+
+export interface MockFideliteClient {
+  id: string;
+  restaurant_id: string;
+  telephone: string;
+  nb_commandes: number;
+  total_depense_fdj: number;
+  recompenses_disponibles: number;
+  recompenses_utilisees: number;
+  derniere_commande_at: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface MockLigneCommande {
@@ -418,6 +463,10 @@ const DEFAULT_COMMANDES: MockCommande[] = [
     reference_paiement: "DM8F3K2Q",
     telephone_paiement: "77 12 34 56",
     paiement_verifie_at: new Date(now - 1000 * 60 * 4).toISOString(),
+    montant_paye_fdj: 2400,
+    code_promo_utilise: null,
+    remise_fdj: 0,
+    fidelite_utilisee: false,
   },
   {
     id: "cmd-2",
@@ -439,6 +488,10 @@ const DEFAULT_COMMANDES: MockCommande[] = [
     reference_paiement: null,
     telephone_paiement: null,
     paiement_verifie_at: null,
+    montant_paye_fdj: 1700,
+    code_promo_utilise: null,
+    remise_fdj: 0,
+    fidelite_utilisee: false,
   },
   {
     id: "cmd-3",
@@ -460,6 +513,10 @@ const DEFAULT_COMMANDES: MockCommande[] = [
     reference_paiement: null,
     telephone_paiement: null,
     paiement_verifie_at: null,
+    montant_paye_fdj: 0,
+    code_promo_utilise: null,
+    remise_fdj: 0,
+    fidelite_utilisee: false,
   },
 ];
 
@@ -559,6 +616,37 @@ const DEFAULT_USERS: MockUser[] = [
   },
 ];
 
+const DEFAULT_CODES_PROMO: MockCodePromo[] = [
+  {
+    id: "promo-1",
+    restaurant_id: "rest-1",
+    code: "BIENVENUE10",
+    type_remise: "pourcentage",
+    valeur_remise: 10,
+    minimum_commande_fdj: 1000,
+    date_fin: nextMonthIso,
+    max_utilisations: null,
+    utilisations_actuelles: 0,
+    actif: true,
+    created_at: new Date().toISOString(),
+  },
+];
+
+const DEFAULT_FIDELITE_CLIENTS: MockFideliteClient[] = [
+  {
+    id: "fid-1",
+    restaurant_id: "rest-1",
+    telephone: "77123456",
+    nb_commandes: 5,
+    total_depense_fdj: 9200,
+    recompenses_disponibles: 1,
+    recompenses_utilisees: 0,
+    derniere_commande_at: new Date(now - 1000 * 60 * 60 * 20).toISOString(),
+    created_at: new Date(now - 1000 * 60 * 60 * 24 * 10).toISOString(),
+    updated_at: new Date(now - 1000 * 60 * 60 * 20).toISOString(),
+  },
+];
+
 type TableData = {
   categories: MockCategory[];
   plats: MockPlat[];
@@ -566,6 +654,9 @@ type TableData = {
   lignes_commande: MockLigneCommande[];
   offres: MockOffre[];
   paiements: MockPaiement[];
+  paiements_addition: MockPaiementAddition[];
+  codes_promo: MockCodePromo[];
+  fidelite_clients: MockFideliteClient[];
   appels_serveur: MockAppelServeur[];
   profiles: Array<{
     id: string;
@@ -595,6 +686,10 @@ type TableData = {
     boutique_active: boolean;
     livraison_active: boolean;
     frais_livraison_fdj: number;
+    fidelite_active: boolean;
+    fidelite_seuil_commandes: number;
+    fidelite_type_remise: TypeRemise;
+    fidelite_valeur_remise: number;
     created_at: string;
     updated_at: string;
   }>;
@@ -630,6 +725,9 @@ class MockDatabase {
       lignes_commande: [...DEFAULT_LIGNES],
       offres: [...DEFAULT_OFFRES],
       paiements: [],
+      paiements_addition: [],
+      codes_promo: [...DEFAULT_CODES_PROMO],
+      fidelite_clients: [...DEFAULT_FIDELITE_CLIENTS],
       appels_serveur: [],
       profiles: [
         {
@@ -663,6 +761,10 @@ class MockDatabase {
           boutique_active: true,
           livraison_active: true,
           frais_livraison_fdj: 500,
+          fidelite_active: true,
+          fidelite_seuil_commandes: 5,
+          fidelite_type_remise: "pourcentage",
+          fidelite_valeur_remise: 10,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         },
@@ -706,7 +808,16 @@ class MockDatabase {
               p.stock_portions !== undefined ? p.stock_portions : (defaultStocks.get(p.id) ?? null),
           }));
         }
-        if (parsed.commandes?.length) this.data.commandes = parsed.commandes;
+        if (parsed.commandes?.length) {
+          this.data.commandes = parsed.commandes.map((c) => ({
+            ...c,
+            montant_paye_fdj:
+              c.montant_paye_fdj ?? (c.statut_paiement === "paye" ? c.total_fdj : 0),
+            code_promo_utilise: c.code_promo_utilise ?? null,
+            remise_fdj: c.remise_fdj ?? 0,
+            fidelite_utilisee: c.fidelite_utilisee ?? false,
+          }));
+        }
         if (parsed.lignes_commande?.length) {
           const defaultLignesOpts = new Map(
             DEFAULT_LIGNES.filter((l) => l.options_choisies?.length).map((l) => [
@@ -724,6 +835,9 @@ class MockDatabase {
         }
         if (parsed.offres) this.data.offres = parsed.offres;
         if (parsed.paiements) this.data.paiements = parsed.paiements;
+        if (parsed.paiements_addition) this.data.paiements_addition = parsed.paiements_addition;
+        if (parsed.codes_promo) this.data.codes_promo = parsed.codes_promo;
+        if (parsed.fidelite_clients) this.data.fidelite_clients = parsed.fidelite_clients;
         if (parsed.appels_serveur) this.data.appels_serveur = parsed.appels_serveur;
         if (parsed.profiles?.length) this.data.profiles = parsed.profiles;
         if (parsed.restaurants?.length) {
@@ -733,6 +847,10 @@ class MockDatabase {
             heure_ouverture: r.heure_ouverture ?? "11:00",
             heure_fermeture: r.heure_fermeture ?? "23:00",
             jours_fermes: Array.isArray(r.jours_fermes) ? r.jours_fermes : [],
+            fidelite_active: r.fidelite_active ?? true,
+            fidelite_seuil_commandes: r.fidelite_seuil_commandes ?? 5,
+            fidelite_type_remise: r.fidelite_type_remise ?? "pourcentage",
+            fidelite_valeur_remise: r.fidelite_valeur_remise ?? 10,
           }));
         }
         if (parsed.users?.length) this.users = parsed.users;
@@ -767,6 +885,9 @@ class MockDatabase {
           lignes_commande: this.data.lignes_commande,
           offres: this.data.offres,
           paiements: this.data.paiements,
+          paiements_addition: this.data.paiements_addition,
+          codes_promo: this.data.codes_promo,
+          fidelite_clients: this.data.fidelite_clients,
           appels_serveur: this.data.appels_serveur,
           profiles: this.data.profiles,
           restaurants: this.data.restaurants,
@@ -878,7 +999,7 @@ export const mockDb = new MockDatabase();
 
 interface QueryFilter {
   field: string;
-  op: "eq" | "neq" | "in";
+  op: "eq" | "neq" | "in" | "gte" | "lte";
   value: unknown;
 }
 
@@ -889,15 +1010,34 @@ interface QueryOrder {
 
 function matchesFilters(record: Record<string, unknown>, filters: QueryFilter[]): boolean {
   for (const filter of filters) {
-    if (filter.op === "eq" && record[filter.field] !== filter.value) {
+    const val = record[filter.field];
+    if (filter.op === "eq" && val !== filter.value) {
       return false;
     }
-    if (filter.op === "neq" && record[filter.field] === filter.value) {
+    if (filter.op === "neq" && val === filter.value) {
       return false;
     }
     if (filter.op === "in") {
       const list = Array.isArray(filter.value) ? filter.value : [filter.value];
-      if (!list.includes(record[filter.field])) {
+      if (!list.includes(val)) {
+        return false;
+      }
+    }
+    if (filter.op === "gte") {
+      if (
+        val === null ||
+        val === undefined ||
+        (val as string | number) < (filter.value as string | number)
+      ) {
+        return false;
+      }
+    }
+    if (filter.op === "lte") {
+      if (
+        val === null ||
+        val === undefined ||
+        (val as string | number) > (filter.value as string | number)
+      ) {
         return false;
       }
     }
@@ -997,6 +1137,16 @@ class MockQueryBuilder<
     return this;
   }
 
+  gte(field: string, value: unknown) {
+    this.filters.push({ field, op: "gte", value });
+    return this;
+  }
+
+  lte(field: string, value: unknown) {
+    this.filters.push({ field, op: "lte", value });
+    return this;
+  }
+
   limit(count: number) {
     this.limitCount = count;
     return this;
@@ -1074,6 +1224,10 @@ class MockQueryBuilder<
               boutique_active: true,
               livraison_active: false,
               frais_livraison_fdj: 0,
+              fidelite_active: false,
+              fidelite_seuil_commandes: 5,
+              fidelite_type_remise: "pourcentage",
+              fidelite_valeur_remise: 10,
               updated_at: nowIso,
             }
           : this.tableName === "plats"
@@ -1097,22 +1251,51 @@ class MockQueryBuilder<
                     note: null,
                     traite_at: null,
                   }
-                : this.tableName === "commandes"
+                : this.tableName === "paiements_addition"
                   ? {
-                      type_commande: "sur_place",
-                      frais_livraison_fdj: 0,
-                      nom_client: null,
-                      telephone_client: null,
-                      adresse_livraison: null,
-                      reference_paiement: null,
-                      telephone_paiement: null,
-                      paiement_verifie_at: null,
-                      servie_at: null,
-                      note: null,
+                      reference: null,
+                      payeur_label: null,
                     }
-                  : {};
+                  : this.tableName === "codes_promo"
+                    ? {
+                        minimum_commande_fdj: 0,
+                        date_fin: null,
+                        max_utilisations: null,
+                        utilisations_actuelles: 0,
+                        actif: true,
+                      }
+                    : this.tableName === "fidelite_clients"
+                      ? {
+                          nb_commandes: 0,
+                          total_depense_fdj: 0,
+                          recompenses_disponibles: 0,
+                          recompenses_utilisees: 0,
+                          derniere_commande_at: null,
+                          updated_at: nowIso,
+                        }
+                      : this.tableName === "commandes"
+                        ? {
+                            type_commande: "sur_place",
+                            frais_livraison_fdj: 0,
+                            nom_client: null,
+                            telephone_client: null,
+                            adresse_livraison: null,
+                            reference_paiement: null,
+                            telephone_paiement: null,
+                            paiement_verifie_at: null,
+                            servie_at: null,
+                            note: null,
+                            montant_paye_fdj: 0,
+                            code_promo_utilise: null,
+                            remise_fdj: 0,
+                            fidelite_utilisee: false,
+                          }
+                        : {};
 
       const cleanItem = { ...item } as Record<string, unknown>;
+      if (this.tableName === "codes_promo" && typeof cleanItem["code"] === "string") {
+        cleanItem["code"] = cleanItem["code"].trim().toUpperCase();
+      }
       if (this.tableName === "lignes_commande") {
         delete cleanItem["jeton_suivi"];
         const plats = mockDb.getTable<MockPlat>("plats");
@@ -1166,6 +1349,89 @@ class MockQueryBuilder<
       createdItems.push(record);
       mockDb.broadcast(this.tableName, "INSERT", record);
 
+      if (this.tableName === "commandes") {
+        const cmd = record as unknown as MockCommande;
+        if (cmd.code_promo_utilise) {
+          const promos = mockDb.getTable<MockCodePromo>("codes_promo");
+          const promo = promos.find(
+            (p) =>
+              p.restaurant_id === cmd.restaurant_id &&
+              p.code.trim().toUpperCase() === cmd.code_promo_utilise!.trim().toUpperCase(),
+          );
+          if (promo) {
+            const oldPromo = { ...promo };
+            promo.utilisations_actuelles += 1;
+            mockDb.broadcast("codes_promo", "UPDATE", { ...promo }, oldPromo);
+          }
+        }
+        if (cmd.telephone_client) {
+          const tel = normaliserTelephoneClient(cmd.telephone_client);
+          const restos = mockDb.getTable<TableData["restaurants"][number]>("restaurants");
+          const resto = restos.find((r) => r.id === cmd.restaurant_id);
+          if (tel.length >= 6 && resto?.fidelite_active) {
+            const seuil = Math.max(1, resto.fidelite_seuil_commandes || 5);
+            const fidelites = mockDb.getTable<MockFideliteClient>("fidelite_clients");
+            const existant = fidelites.find(
+              (f) => f.restaurant_id === cmd.restaurant_id && f.telephone === tel,
+            );
+            if (existant) {
+              const oldFid = { ...existant };
+              const utilisee = cmd.fidelite_utilisee && existant.recompenses_disponibles > 0;
+              existant.nb_commandes += 1;
+              existant.total_depense_fdj += Math.max(0, cmd.total_fdj);
+              if (utilisee) {
+                existant.recompenses_disponibles = Math.max(
+                  0,
+                  existant.recompenses_disponibles - 1,
+                );
+                existant.recompenses_utilisees += 1;
+              }
+              if (existant.nb_commandes % seuil === 0) {
+                existant.recompenses_disponibles += 1;
+              }
+              existant.derniere_commande_at = nowIso;
+              existant.updated_at = nowIso;
+              mockDb.broadcast("fidelite_clients", "UPDATE", { ...existant }, oldFid);
+            } else {
+              const nouvFid: MockFideliteClient = {
+                id: `mock-fid-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                restaurant_id: cmd.restaurant_id,
+                telephone: tel,
+                nb_commandes: 1,
+                total_depense_fdj: Math.max(0, cmd.total_fdj),
+                recompenses_disponibles: 1 % seuil === 0 ? 1 : 0,
+                recompenses_utilisees: 0,
+                derniere_commande_at: nowIso,
+                created_at: nowIso,
+                updated_at: nowIso,
+              };
+              fidelites.push(nouvFid);
+              mockDb.broadcast("fidelite_clients", "INSERT", nouvFid);
+            }
+          }
+        }
+      }
+
+      if (this.tableName === "paiements_addition") {
+        const paiement = record as unknown as MockPaiementAddition;
+        const tousPaiements = mockDb.getTable<MockPaiementAddition>("paiements_addition");
+        const commandes = mockDb.getTable<MockCommande>("commandes");
+        const cmd = commandes.find((c) => c.id === paiement.commande_id);
+        if (cmd) {
+          const oldCmd = { ...cmd };
+          const totalPaye = tousPaiements
+            .filter((p) => p.commande_id === cmd.id)
+            .reduce((s, p) => s + Math.max(0, p.montant_fdj), 0);
+          cmd.montant_paye_fdj = Math.min(cmd.total_fdj, totalPaye);
+          if (totalPaye >= cmd.total_fdj) {
+            cmd.statut_paiement = "paye";
+            cmd.mode_paiement = paiement.mode_paiement;
+            cmd.paiement_verifie_at = nowIso;
+          }
+          mockDb.broadcast("commandes", "UPDATE", { ...cmd }, oldCmd);
+        }
+      }
+
       if (this.tableName === "lignes_commande") {
         const commandes = mockDb.getTable<MockCommande>("commandes");
         const toutesLignes = mockDb.getTable<MockLigneCommande>("lignes_commande");
@@ -1176,7 +1442,11 @@ class MockQueryBuilder<
           const sousTotal = toutesLignes
             .filter((l) => l.commande_id === cid)
             .reduce((s, l) => s + l.quantite * l.prix_unitaire_fdj, 0);
-          cmd.total_fdj = sousTotal + (cmd.frais_livraison_fdj || 0);
+          cmd.total_fdj = Math.max(
+            0,
+            sousTotal + (cmd.frais_livraison_fdj || 0) - (cmd.remise_fdj || 0),
+          );
+          mockDb.saveToStorage();
         }
         if (ligneInseree.plat_id) {
           const plats = mockDb.getTable<MockPlat>("plats");
@@ -1389,6 +1659,105 @@ export function createMockSupabaseClient() {
           )
           .map(({ jeton_suivi: _j, ...publicCols }) => publicCols);
         return { data: commandes, error: null };
+      }
+      if (fnName === "valider_code_promo") {
+        const restoId = String(params?.["p_restaurant_id"] ?? "");
+        const codeSaisi = String(params?.["p_code"] ?? "")
+          .trim()
+          .toUpperCase();
+        const sousTotal = Math.max(0, Math.round(Number(params?.["p_sous_total"] ?? 0) || 0));
+        if (!codeSaisi) {
+          return {
+            data: { valide: false, message: "Veuillez saisir un code promo.", remise_fdj: 0 },
+            error: null,
+          };
+        }
+        const promo = mockDb
+          .getTable<MockCodePromo>("codes_promo")
+          .find(
+            (p) =>
+              p.restaurant_id === restoId && p.actif && p.code.trim().toUpperCase() === codeSaisi,
+          );
+        if (!promo) {
+          return {
+            data: { valide: false, message: "Code promo invalide ou inactif.", remise_fdj: 0 },
+            error: null,
+          };
+        }
+        const aujourdhui = new Date().toISOString().slice(0, 10);
+        if (promo.date_fin && promo.date_fin < aujourdhui) {
+          return {
+            data: { valide: false, message: "Ce code promo est expiré.", remise_fdj: 0 },
+            error: null,
+          };
+        }
+        if (
+          promo.max_utilisations !== null &&
+          promo.utilisations_actuelles >= promo.max_utilisations
+        ) {
+          return {
+            data: {
+              valide: false,
+              message: "Ce code promo a atteint sa limite d'utilisations.",
+              remise_fdj: 0,
+            },
+            error: null,
+          };
+        }
+        if (sousTotal < promo.minimum_commande_fdj) {
+          return {
+            data: {
+              valide: false,
+              message: `Minimum de commande requis : ${promo.minimum_commande_fdj} FDJ.`,
+              remise_fdj: 0,
+            },
+            error: null,
+          };
+        }
+        const remise = calculerRemiseFdj(sousTotal, promo.type_remise, promo.valeur_remise);
+        return {
+          data: {
+            valide: true,
+            code: promo.code,
+            type_remise: promo.type_remise,
+            valeur_remise: promo.valeur_remise,
+            remise_fdj: remise,
+            message:
+              promo.type_remise === "pourcentage"
+                ? `Code appliqué : -${promo.valeur_remise}%`
+                : `Code appliqué : -${promo.valeur_remise} FDJ`,
+          },
+          error: null,
+        };
+      }
+      if (fnName === "consulter_fidelite_client") {
+        const restoId = String(params?.["p_restaurant_id"] ?? "");
+        const tel = normaliserTelephoneClient(String(params?.["p_telephone"] ?? ""));
+        const resto = mockDb
+          .getTable<TableData["restaurants"][number]>("restaurants")
+          .find((r) => r.id === restoId);
+        if (!resto || !resto.fidelite_active) {
+          return { data: { active: false }, error: null };
+        }
+        const client = mockDb
+          .getTable<MockFideliteClient>("fidelite_clients")
+          .find((f) => f.restaurant_id === restoId && f.telephone === tel);
+        const nbCommandes = client?.nb_commandes ?? 0;
+        const seuil = Math.max(1, resto.fidelite_seuil_commandes || 5);
+        return {
+          data: {
+            active: true,
+            telephone: tel,
+            nb_commandes: nbCommandes,
+            total_depense_fdj: client?.total_depense_fdj ?? 0,
+            seuil_commandes: seuil,
+            type_remise: resto.fidelite_type_remise ?? "pourcentage",
+            valeur_remise: resto.fidelite_valeur_remise ?? 10,
+            recompenses_disponibles: client?.recompenses_disponibles ?? 0,
+            progression: nbCommandes % seuil,
+          },
+          error: null,
+        };
       }
       return { data: [], error: null };
     },

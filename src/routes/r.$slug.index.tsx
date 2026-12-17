@@ -18,6 +18,9 @@ import {
   BellRing,
   Receipt,
   Clock,
+  Gift,
+  Tag,
+  X,
 } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -45,6 +48,7 @@ import { PhotoPlatFlottante, resoudreImagePlat } from "@/components/PhotoPlatFlo
 import { TicketImpression } from "@/components/TicketImpression";
 import { cn } from "@/lib/utils";
 import {
+  calculerRemiseFdj,
   cleOptionsChoisies,
   estRestaurantOuvert,
   formatFdj,
@@ -52,17 +56,21 @@ import {
   LIBELLE_PAIEMENT,
   LIBELLE_STATUT_PAIEMENT,
   normaliserOptionsConfig,
+  normaliserTelephoneClient,
   resumeOptionsChoisies,
   supplementOptionsFdj,
   type Categorie,
   type Commande,
+  type EtatFideliteClient,
   type GroupeOptionPlat,
   type LigneCommande,
   type ModePaiement,
   type OptionChoisie,
   type Plat,
+  type ResultatValidationPromo,
   type StatutCommande,
   type TypeAppelServeur,
+  type TypeRemise,
 } from "@/lib/menu";
 
 import { dateCourte, jourLocal, offreValide } from "@/lib/offres";
@@ -184,6 +192,10 @@ function VueClient() {
         heure_ouverture: string | null;
         heure_fermeture: string | null;
         jours_fermes: number[] | null;
+        fidelite_active?: boolean;
+        fidelite_seuil_commandes?: number;
+        fidelite_type_remise?: string;
+        fidelite_valeur_remise?: number;
       }
     | null
     | undefined
@@ -199,6 +211,13 @@ function VueClient() {
   const [note, setNote] = useState("");
   const [refDmoney, setRefDmoney] = useState("");
   const [telDmoney, setTelDmoney] = useState("");
+  const [codePromoSaisi, setCodePromoSaisi] = useState("");
+  const [promoApplique, setPromoApplique] = useState<ResultatValidationPromo | null>(null);
+  const [validationPromoEnCours, setValidationPromoEnCours] = useState(false);
+  const [telClient, setTelClient] = useState("");
+  const [etatFidelite, setEtatFidelite] = useState<EtatFideliteClient | null>(null);
+  const [rechercheFideliteEnCours, setRechercheFideliteEnCours] = useState(false);
+  const [utiliserFidelite, setUtiliserFidelite] = useState(false);
   const [envoi, setEnvoi] = useState(false);
   const [confirmee, setConfirmee] = useState<{
     commande: Commande;
@@ -320,7 +339,7 @@ function VueClient() {
       const { data: r } = await supabase
         .from("restaurants")
         .select(
-          "id, nom, adresse, telephone, logo_url, statut_abonnement, boutique_active, horaires, horaires_auto, heure_ouverture, heure_fermeture, jours_fermes",
+          "id, nom, adresse, telephone, logo_url, statut_abonnement, boutique_active, horaires, horaires_auto, heure_ouverture, heure_fermeture, jours_fermes, fidelite_active, fidelite_seuil_commandes, fidelite_type_remise, fidelite_valeur_remise",
         )
         .eq("slug", slug)
         .maybeSingle();
@@ -357,6 +376,36 @@ function VueClient() {
     [panier],
   );
   const nbArticles = useMemo(() => panier.reduce((n, l) => n + l.quantite, 0), [panier]);
+
+  const remisePromoFdj = useMemo(() => {
+    if (!promoApplique?.valide || total <= 0) return 0;
+    if (promoApplique.type_remise && promoApplique.valeur_remise) {
+      return calculerRemiseFdj(total, promoApplique.type_remise, promoApplique.valeur_remise);
+    }
+    return Math.min(total, Math.max(0, promoApplique.remise_fdj));
+  }, [promoApplique, total]);
+
+  const remiseFideliteFdj = useMemo(() => {
+    if (
+      !resto?.fidelite_active ||
+      !utiliserFidelite ||
+      (etatFidelite?.recompenses_disponibles ?? 0) <= 0
+    ) {
+      return 0;
+    }
+    const baseRestante = Math.max(0, total - remisePromoFdj);
+    const typeRemise: TypeRemise =
+      resto.fidelite_type_remise === "montant_fixe" ? "montant_fixe" : "pourcentage";
+    const valeur = Number(resto.fidelite_valeur_remise ?? 10);
+    return calculerRemiseFdj(baseRestante, typeRemise, valeur);
+  }, [resto, utiliserFidelite, etatFidelite, total, remisePromoFdj]);
+
+  const remiseFdj = useMemo(
+    () => Math.min(total, remisePromoFdj + remiseFideliteFdj),
+    [total, remisePromoFdj, remiseFideliteFdj],
+  );
+
+  const totalFinal = useMemo(() => Math.max(0, total - remiseFdj), [total, remiseFdj]);
 
   const etatOuverture = useMemo(
     () => (resto ? estRestaurantOuvert(resto, maintenant) : null),
@@ -500,6 +549,83 @@ function VueClient() {
     }
   }
 
+  async function appliquerCodePromo() {
+    if (!resto?.id || validationPromoEnCours) return;
+    const code = codePromoSaisi.trim().toUpperCase();
+    if (!code) {
+      toast.error("Saisissez un code promo.");
+      return;
+    }
+    setValidationPromoEnCours(true);
+    const { data, error } = await supabase.rpc("valider_code_promo", {
+      p_restaurant_id: resto.id,
+      p_code: code,
+      p_sous_total: total,
+    });
+    setValidationPromoEnCours(false);
+    if (error || !data) {
+      toast.error("Impossible de vérifier ce code promo.");
+      return;
+    }
+    const res = data as unknown as ResultatValidationPromo;
+    if (!res.valide) {
+      setPromoApplique(null);
+      toast.error(res.message || "Code promo invalide.");
+      return;
+    }
+    setPromoApplique(res);
+    setCodePromoSaisi(res.code ?? code);
+    toast.success(res.message || `Code ${code} appliqué !`);
+  }
+
+  async function verifierFideliteClient(telBrut: string) {
+    if (!resto?.id || !resto.fidelite_active) return;
+    const telNorm = normaliserTelephoneClient(telBrut);
+    if (telNorm.length < 6) {
+      toast.error("Saisissez un numéro de téléphone valide (au moins 6 chiffres).");
+      return;
+    }
+    setRechercheFideliteEnCours(true);
+    const { data, error } = await supabase.rpc("consulter_fidelite_client", {
+      p_restaurant_id: resto.id,
+      p_telephone: telNorm,
+    });
+    setRechercheFideliteEnCours(false);
+    if (error || !data) {
+      toast.error("Impossible de consulter votre carte de fidélité.");
+      return;
+    }
+    const etat = data as unknown as EtatFideliteClient;
+    setEtatFidelite(etat.active ? etat : null);
+    if (etat.active && etat.recompenses_disponibles > 0) {
+      toast.success("Récompense fidélité disponible sur ce numéro !");
+    }
+  }
+
+  useEffect(() => {
+    if (!resto?.id || !resto.fidelite_active) return;
+    const telNorm = normaliserTelephoneClient(telClient);
+    if (telNorm.length < 8) {
+      if (telNorm.length < 6) {
+        setEtatFidelite(null);
+        setUtiliserFidelite(false);
+      }
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        const { data } = await supabase.rpc("consulter_fidelite_client", {
+          p_restaurant_id: resto.id,
+          p_telephone: telNorm,
+        });
+        if (data && (data as unknown as EtatFideliteClient).active) {
+          setEtatFidelite(data as unknown as EtatFideliteClient);
+        }
+      })();
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [telClient, resto?.id, resto?.fidelite_active]);
+
   async function envoyerCommande() {
     if (ferme) {
       toast.error("Le restaurant est actuellement fermé.");
@@ -519,6 +645,41 @@ function VueClient() {
     const restaurantId = resto?.id ?? "";
     setEnvoi(true);
     try {
+      let codePromoFinal: string | null = null;
+      let remisePromoFinale = 0;
+      if (promoApplique?.valide && promoApplique.code) {
+        const { data: checkPromo } = await supabase.rpc("valider_code_promo", {
+          p_restaurant_id: restaurantId,
+          p_code: promoApplique.code,
+          p_sous_total: total,
+        });
+        const verif = checkPromo as unknown as ResultatValidationPromo | null;
+        if (verif?.valide) {
+          codePromoFinal = verif.code ?? promoApplique.code;
+          remisePromoFinale = verif.remise_fdj;
+        } else {
+          setPromoApplique(null);
+          throw new Error(verif?.message || "Le code promo appliqué n'est plus valide.");
+        }
+      }
+
+      const telClientNorm = normaliserTelephoneClient(telClient);
+      const fideliteActiveUtilisee = Boolean(
+        resto?.fidelite_active &&
+        telClientNorm.length >= 6 &&
+        utiliserFidelite &&
+        (etatFidelite?.recompenses_disponibles ?? 0) > 0,
+      );
+      const remiseFideliteFinale = fideliteActiveUtilisee
+        ? calculerRemiseFdj(
+            Math.max(0, total - remisePromoFinale),
+            resto?.fidelite_type_remise === "montant_fixe" ? "montant_fixe" : "pourcentage",
+            Number(resto?.fidelite_valeur_remise ?? 10),
+          )
+        : 0;
+      const remiseTotale = Math.min(total, remisePromoFinale + remiseFideliteFinale);
+      const totalCommande = Math.max(0, total - remiseTotale);
+
       const nouvelId = crypto.randomUUID();
       const jeton = genererJetonSuivi();
       const notePropre = note.trim() ? note.trim() : null;
@@ -526,11 +687,15 @@ function VueClient() {
         id: nouvelId,
         restaurant_id: restaurantId,
         numero_table: table,
-        total_fdj: total,
+        total_fdj: totalCommande,
         mode_paiement: mode,
         statut_paiement: "en_attente",
         reference_paiement: mode === "dmoney" ? ref : null,
         telephone_paiement: mode === "dmoney" ? tel : null,
+        telephone_client: telClientNorm.length >= 6 ? telClientNorm : null,
+        code_promo_utilise: codePromoFinal,
+        remise_fdj: remiseTotale,
+        fidelite_utilisee: fideliteActiveUtilisee,
         statut: "nouvelle",
         note: notePropre,
         jeton_suivi: jeton,
@@ -570,6 +735,11 @@ function VueClient() {
         ...commande,
         note: notePropre,
         reference_paiement: mode === "dmoney" ? ref : null,
+        telephone_client:
+          telClientNorm.length >= 6 ? telClientNorm : (commande.telephone_client ?? null),
+        code_promo_utilise: codePromoFinal ?? commande.code_promo_utilise ?? null,
+        remise_fdj: remiseTotale,
+        fidelite_utilisee: fideliteActiveUtilisee,
       };
 
       ajouterSuivi(commande.id, jeton);
@@ -602,6 +772,18 @@ function VueClient() {
       setNote("");
       setRefDmoney("");
       setTelDmoney("");
+      setCodePromoSaisi("");
+      setPromoApplique(null);
+      setUtiliserFidelite(false);
+      if (telClientNorm.length >= 6 && resto?.fidelite_active) {
+        const { data: fidMaj } = await supabase.rpc("consulter_fidelite_client", {
+          p_restaurant_id: restaurantId,
+          p_telephone: telClientNorm,
+        });
+        if (fidMaj && (fidMaj as unknown as EtatFideliteClient).active) {
+          setEtatFidelite(fidMaj as unknown as EtatFideliteClient);
+        }
+      }
       setPanierOuvert(false);
       toast.success("Commande envoyée en cuisine !");
     } catch (e) {
@@ -610,7 +792,9 @@ function VueClient() {
           ? String((e as { message: string }).message)
           : "";
       toast.error(
-        msg.includes("ne prend pas") ? msg : "Impossible d'envoyer la commande. Réessayez.",
+        msg.includes("ne prend pas") || msg.includes("promo")
+          ? msg
+          : "Impossible d'envoyer la commande. Réessayez.",
       );
     } finally {
       setEnvoi(false);
@@ -998,7 +1182,7 @@ function VueClient() {
               <ShoppingBasket className="size-5" />
               Voir ma commande ({nbArticles})
             </span>
-            <span className="font-bold">{formatFdj(total)}</span>
+            <span className="font-bold">{formatFdj(totalFinal)}</span>
           </Button>
         </div>
       ) : null}
@@ -1126,8 +1310,8 @@ function VueClient() {
                 {mode === "dmoney" ? (
                   <>
                     <p className="text-xs text-muted-foreground">
-                      Envoyez {formatFdj(total)} au restaurant depuis l'application D-Money, puis
-                      saisissez le code de transaction reçu par SMS. Le restaurant vérifiera le
+                      Envoyez {formatFdj(totalFinal)} au restaurant depuis l'application D-Money,
+                      puis saisissez le code de transaction reçu par SMS. Le restaurant vérifiera le
                       reçu.
                     </p>
                     <Input
@@ -1145,9 +1329,140 @@ function VueClient() {
                   </>
                 ) : (
                   <p className="text-xs text-muted-foreground">
-                    Envoyez {formatFdj(total)} sur ce numéro depuis votre portefeuille Waafi.
+                    Envoyez {formatFdj(totalFinal)} sur ce numéro depuis votre portefeuille Waafi.
                   </p>
                 )}
+              </div>
+            ) : null}
+
+            <div className="space-y-2 rounded-2xl border bg-card p-3.5">
+              <h3 className="flex items-center gap-1.5 text-sm font-bold">
+                <Tag className="size-4 text-primary" /> Code promo
+              </h3>
+              {promoApplique?.valide ? (
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-success/40 bg-success/10 px-3 py-2 text-xs">
+                  <div>
+                    <p className="font-bold text-success">
+                      Code {promoApplique.code} appliqué (-{formatFdj(remisePromoFdj)})
+                    </p>
+                    <p className="text-muted-foreground">{promoApplique.message}</p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    className="size-7 rounded-full"
+                    onClick={() => {
+                      setPromoApplique(null);
+                      setCodePromoSaisi("");
+                    }}
+                    aria-label="Retirer le code promo"
+                  >
+                    <X className="size-3.5" />
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex gap-2">
+                  <Input
+                    value={codePromoSaisi}
+                    onChange={(e) => setCodePromoSaisi(e.target.value.toUpperCase())}
+                    placeholder="Ex. BIENVENUE10"
+                    className="uppercase"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={validationPromoEnCours || !codePromoSaisi.trim()}
+                    onClick={() => void appliquerCodePromo()}
+                  >
+                    {validationPromoEnCours ? "Vérif…" : "Appliquer"}
+                  </Button>
+                </div>
+              )}
+            </div>
+
+            {resto?.fidelite_active ? (
+              <div className="space-y-2.5 rounded-2xl border bg-card p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="flex items-center gap-1.5 text-sm font-bold">
+                    <Gift className="size-4 text-primary" /> Téléphone (Fidélité)
+                  </h3>
+                  <span className="text-[11px] text-muted-foreground">
+                    -
+                    {resto.fidelite_type_remise === "montant_fixe"
+                      ? formatFdj(resto.fidelite_valeur_remise ?? 0)
+                      : `${resto.fidelite_valeur_remise ?? 10} %`}{" "}
+                    toutes les {resto.fidelite_seuil_commandes ?? 5} commandes
+                  </span>
+                </div>
+                <div className="flex gap-2">
+                  <Input
+                    value={telClient}
+                    onChange={(e) => setTelClient(e.target.value)}
+                    placeholder="Votre numéro (ex. 77 12 34 56)"
+                    inputMode="tel"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={
+                      rechercheFideliteEnCours || normaliserTelephoneClient(telClient).length < 6
+                    }
+                    onClick={() => void verifierFideliteClient(telClient)}
+                  >
+                    {rechercheFideliteEnCours ? "…" : "Vérifier"}
+                  </Button>
+                </div>
+
+                {etatFidelite ? (
+                  <div className="space-y-2 rounded-xl bg-secondary/50 p-3 text-xs">
+                    <div className="flex items-center justify-between font-semibold">
+                      <span>Progression fidélité</span>
+                      <span>
+                        {etatFidelite.progression}/{etatFidelite.seuil_commandes} commandes (total :{" "}
+                        {etatFidelite.nb_commandes})
+                      </span>
+                    </div>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-background">
+                      <div
+                        className="h-full rounded-full bg-primary transition-all"
+                        style={{
+                          width: `${Math.min(100, Math.round((etatFidelite.progression / Math.max(1, etatFidelite.seuil_commandes)) * 100))}%`,
+                        }}
+                      />
+                    </div>
+                    {etatFidelite.recompenses_disponibles > 0 ? (
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <span className="font-semibold text-success">
+                          {etatFidelite.recompenses_disponibles} récompense
+                          {etatFidelite.recompenses_disponibles > 1 ? "s" : ""} disponible
+                          {etatFidelite.recompenses_disponibles > 1 ? "s" : ""} !
+                        </span>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={utiliserFidelite ? "default" : "outline"}
+                          className="h-7 rounded-full text-xs"
+                          onClick={() => setUtiliserFidelite((v) => !v)}
+                        >
+                          {utiliserFidelite
+                            ? `Récompense activée (-${formatFdj(remiseFideliteFdj)})`
+                            : `Utiliser (-${
+                                etatFidelite.type_remise === "montant_fixe"
+                                  ? formatFdj(etatFidelite.valeur_remise)
+                                  : `${etatFidelite.valeur_remise} %`
+                              })`}
+                        </Button>
+                      </div>
+                    ) : (
+                      <p className="text-muted-foreground">
+                        Encore{" "}
+                        {Math.max(1, etatFidelite.seuil_commandes - etatFidelite.progression)}{" "}
+                        commande(s) avant votre prochaine récompense.
+                      </p>
+                    )}
+                  </div>
+                ) : null}
               </div>
             ) : null}
 
@@ -1161,9 +1476,29 @@ function VueClient() {
               />
             </div>
 
-            <div className="flex items-center justify-between rounded-2xl bg-secondary p-4">
-              <span className="text-sm font-medium">Total</span>
-              <span className="font-display text-xl font-bold">{formatFdj(total)}</span>
+            <div className="space-y-1.5 rounded-2xl bg-secondary p-4">
+              {remiseFdj > 0 ? (
+                <>
+                  <div className="flex items-center justify-between text-xs text-muted-foreground">
+                    <span>Sous-total</span>
+                    <span className="tabular-nums">{formatFdj(total)}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-xs font-semibold text-success">
+                    <span>
+                      Remise
+                      {promoApplique?.valide && promoApplique.code
+                        ? ` (${promoApplique.code})`
+                        : ""}
+                      {utiliserFidelite && remiseFideliteFdj > 0 ? " (Fidélité)" : ""}
+                    </span>
+                    <span className="tabular-nums">-{formatFdj(remiseFdj)}</span>
+                  </div>
+                </>
+              ) : null}
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium">Total</span>
+                <span className="font-display text-xl font-bold">{formatFdj(totalFinal)}</span>
+              </div>
             </div>
 
             <Button
@@ -1176,7 +1511,7 @@ function VueClient() {
                 ? "Restaurant fermé"
                 : envoi
                   ? "Envoi en cours…"
-                  : `Commander · ${LIBELLE_PAIEMENT[mode]}`}
+                  : `Commander · ${formatFdj(totalFinal)} · ${LIBELLE_PAIEMENT[mode]}`}
             </Button>
             {!table ? (
               <Badge variant="secondary" className="w-full justify-center py-2">

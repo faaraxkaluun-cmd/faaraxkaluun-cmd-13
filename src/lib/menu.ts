@@ -79,6 +79,71 @@ export type Commande = {
   telephone_client?: string | null;
   adresse_livraison?: string | null;
   frais_livraison_fdj?: number;
+  montant_paye_fdj?: number;
+  code_promo_utilise?: string | null;
+  remise_fdj?: number;
+  fidelite_utilisee?: boolean;
+};
+
+export type TypeRemise = "pourcentage" | "montant_fixe";
+
+export type PaiementAddition = {
+  id: string;
+  commande_id: string;
+  restaurant_id: string;
+  montant_fdj: number;
+  mode_paiement: ModePaiement;
+  reference: string | null;
+  payeur_label: string | null;
+  created_at: string;
+};
+
+export type CodePromo = {
+  id: string;
+  restaurant_id: string;
+  code: string;
+  type_remise: TypeRemise;
+  valeur_remise: number;
+  minimum_commande_fdj: number;
+  date_fin: string | null;
+  max_utilisations: number | null;
+  utilisations_actuelles: number;
+  actif: boolean;
+  created_at: string;
+};
+
+export type FideliteClient = {
+  id: string;
+  restaurant_id: string;
+  telephone: string;
+  nb_commandes: number;
+  total_depense_fdj: number;
+  recompenses_disponibles: number;
+  recompenses_utilisees: number;
+  derniere_commande_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ResultatValidationPromo = {
+  valide: boolean;
+  message: string;
+  code?: string;
+  type_remise?: TypeRemise;
+  valeur_remise?: number;
+  remise_fdj: number;
+};
+
+export type EtatFideliteClient = {
+  active: boolean;
+  telephone: string;
+  nb_commandes: number;
+  total_depense_fdj: number;
+  seuil_commandes: number;
+  type_remise: TypeRemise;
+  valeur_remise: number;
+  recompenses_disponibles: number;
+  progression: number;
 };
 
 export type TypeCommande = "sur_place" | "retrait" | "livraison";
@@ -98,6 +163,10 @@ export type Restaurant = {
   telephone: string | null;
   adresse: string | null;
   statut_abonnement: string;
+  fidelite_active?: boolean;
+  fidelite_seuil_commandes?: number;
+  fidelite_type_remise?: TypeRemise;
+  fidelite_valeur_remise?: number;
   created_at: string;
 };
 
@@ -200,6 +269,23 @@ export const LIBELLE_STATUT: Record<StatutCommande, string> = {
 
 export function formatFdj(montant: number): string {
   return `${new Intl.NumberFormat("fr-FR").format(montant)} FDJ`;
+}
+
+export function normaliserTelephoneClient(tel: string): string {
+  return tel.replace(/[^0-9+]/g, "");
+}
+
+export function calculerRemiseFdj(
+  sousTotal: number,
+  typeRemise: TypeRemise,
+  valeur: number,
+): number {
+  const base = Math.max(0, Math.round(sousTotal));
+  if (base === 0 || valeur <= 0) return 0;
+  if (typeRemise === "pourcentage") {
+    return Math.min(base, Math.round((base * Math.min(100, valeur)) / 100));
+  }
+  return Math.min(base, Math.round(valeur));
 }
 
 export function heureCourte(iso: string): string {

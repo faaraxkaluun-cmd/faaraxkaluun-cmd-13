@@ -2,13 +2,31 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Banknote, Printer, Smartphone, Wallet } from "lucide-react";
+import {
+  ArrowRightLeft,
+  Banknote,
+  BarChart3,
+  Printer,
+  Smartphone,
+  Split,
+  Wallet,
+} from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { TicketImpression } from "@/components/TicketImpression";
+import { ModalChangerTable } from "@/components/ModalChangerTable";
+import { ModalDiviserAddition } from "@/components/ModalDiviserAddition";
+import { RapportsFinanciers } from "@/components/admin/RapportsFinanciers";
 import { BandeauAppelsServeur } from "@/components/BandeauAppelsServeur";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   formatFdj,
   LIBELLE_PAIEMENT,
@@ -51,6 +69,9 @@ function Caisse() {
   const [lignes, setLignes] = useState<Record<string, LigneCommande[]>>({});
   const [payeesJour, setPayeesJour] = useState(0);
   const [ticketCommande, setTicketCommande] = useState<Commande | null>(null);
+  const [commandeTableCible, setCommandeTableCible] = useState<Commande | null>(null);
+  const [commandeDivisionCible, setCommandeDivisionCible] = useState<Commande | null>(null);
+  const [rapportsOuverts, setRapportsOuverts] = useState(false);
 
   const chargerLignes = useCallback(async (commandeIds: string[]) => {
     if (commandeIds.length === 0) return;
@@ -85,7 +106,10 @@ function Caisse() {
       );
       setCommandes(aPayer);
       setCommandesPayees(payeesAuj);
-      setPayeesJour(payeesAuj.reduce((s, c) => s + c.total_fdj, 0));
+      const partielAuj = aPayer
+        .filter((c) => new Date(c.created_at) >= debut)
+        .reduce((s, c) => s + Math.min(c.total_fdj, c.montant_paye_fdj ?? 0), 0);
+      setPayeesJour(payeesAuj.reduce((s, c) => s + c.total_fdj, 0) + partielAuj);
       await chargerLignes([...aPayer, ...payeesAuj].map((c) => c.id));
     };
     void charger();
@@ -124,25 +148,56 @@ function Caisse() {
     };
   }, [espace, restoId, chargerLignes]);
 
-  const aEncaisser = useMemo(() => commandes.reduce((s, c) => s + c.total_fdj, 0), [commandes]);
+  const aEncaisser = useMemo(
+    () =>
+      commandes.reduce(
+        (s, c) => s + Math.max(0, c.total_fdj - Math.min(c.total_fdj, c.montant_paye_fdj ?? 0)),
+        0,
+      ),
+    [commandes],
+  );
 
   async function encaisser(c: Commande, mode: ModePaiement) {
     const verifieAt = new Date().toISOString();
+    const dejaPaye = Math.min(c.total_fdj, c.montant_paye_fdj ?? 0);
+    const reste = Math.max(0, c.total_fdj - dejaPaye);
     const maj: Commande = {
       ...c,
       statut_paiement: "paye",
       mode_paiement: mode,
+      montant_paye_fdj: c.total_fdj,
       paiement_verifie_at: verifieAt,
     };
     setCommandes((l) => l.filter((x) => x.id !== c.id));
     setCommandesPayees((l) => [maj, ...l]);
     try {
-      if (mode === "especes") {
+      if (dejaPaye > 0 && reste > 0) {
+        const { error: errPart } = await supabase.from("paiements_addition").insert({
+          commande_id: c.id,
+          restaurant_id: c.restaurant_id,
+          montant_fdj: reste,
+          mode_paiement: mode,
+          reference: c.reference_paiement ?? null,
+          payeur_label: "Solde",
+        });
+        if (errPart) throw errPart;
+        const { error: errMaj } = await supabase
+          .from("commandes")
+          .update({
+            statut_paiement: "paye",
+            mode_paiement: mode,
+            montant_paye_fdj: c.total_fdj,
+            paiement_verifie_at: verifieAt,
+          })
+          .eq("id", c.id);
+        if (errMaj) throw errMaj;
+      } else if (mode === "especes") {
         const { error } = await supabase
           .from("commandes")
           .update({
             statut_paiement: "paye",
             mode_paiement: "especes",
+            montant_paye_fdj: c.total_fdj,
             paiement_verifie_at: verifieAt,
           })
           .eq("id", c.id);
@@ -163,12 +218,15 @@ function Caisse() {
             .update({
               statut_paiement: "paye",
               mode_paiement: mode,
+              montant_paye_fdj: c.total_fdj,
               paiement_verifie_at: res.paiement_verifie_at,
             })
             .eq("id", c.id);
+        } else {
+          await supabase.from("commandes").update({ montant_paye_fdj: c.total_fdj }).eq("id", c.id);
         }
       }
-      setPayeesJour((v) => v + c.total_fdj);
+      setPayeesJour((v) => v + reste);
       toast.success(`Commande N° ${c.numero} encaissée (${LIBELLE_PAIEMENT[mode]})`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Encaissement impossible, réessayez.");
@@ -177,13 +235,47 @@ function Caisse() {
     }
   }
 
+  function gererMajDivision(commandeMaj: Commande) {
+    const avant = commandes.find((x) => x.id === commandeMaj.id);
+    const deltaPaye = Math.max(
+      0,
+      (commandeMaj.montant_paye_fdj ?? 0) - (avant?.montant_paye_fdj ?? 0),
+    );
+    if (deltaPaye > 0) {
+      setPayeesJour((v) => v + deltaPaye);
+    }
+    if (commandeMaj.statut_paiement === "paye") {
+      setCommandes((l) => l.filter((x) => x.id !== commandeMaj.id));
+      setCommandesPayees((l) =>
+        l.some((x) => x.id === commandeMaj.id)
+          ? l.map((x) => (x.id === commandeMaj.id ? commandeMaj : x))
+          : [commandeMaj, ...l],
+      );
+      setCommandeDivisionCible(null);
+    } else {
+      setCommandes((l) => l.map((x) => (x.id === commandeMaj.id ? commandeMaj : x)));
+      setCommandeDivisionCible(commandeMaj);
+    }
+  }
+
   return (
     <div className="mx-auto max-w-4xl space-y-6 p-4 md:p-6">
-      <div>
-        <h1 className="font-display text-3xl font-extrabold">Caisse</h1>
-        <p className="text-sm text-muted-foreground">
-          Commandes en attente de paiement, mises à jour en direct.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-display text-3xl font-extrabold">Caisse</h1>
+          <p className="text-sm text-muted-foreground">
+            Commandes en attente de paiement, mises à jour en direct.
+          </p>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          className="rounded-full"
+          onClick={() => setRapportsOuverts(true)}
+        >
+          <BarChart3 className="size-4 text-primary" />
+          Rapports financiers
+        </Button>
       </div>
       <BandeauAppelsServeur restaurantId={restoId} channelSuffix="caisse" />
       <div className="grid gap-3 sm:grid-cols-3">
@@ -209,6 +301,8 @@ function Caisse() {
         <div className="space-y-3">
           {commandes.map((c) => {
             const cmdLignes = lignes[c.id] ?? [];
+            const dejaPaye = Math.min(c.total_fdj, c.montant_paye_fdj ?? 0);
+            const reste = Math.max(0, c.total_fdj - dejaPaye);
             return (
               <div key={c.id} className="space-y-3 rounded-2xl border bg-card p-4">
                 <div className="flex flex-wrap items-center gap-3">
@@ -224,11 +318,27 @@ function Caisse() {
                       · prévu en {LIBELLE_PAIEMENT[c.mode_paiement]}
                       {c.reference_paiement ? ` · code ${c.reference_paiement}` : ""}
                     </p>
+                    {dejaPaye > 0 ? (
+                      <p className="mt-1 text-xs font-semibold">
+                        <span className="text-success">Payé : {formatFdj(dejaPaye)}</span>
+                        {" / "}
+                        <span className="text-primary">Reste : {formatFdj(reste)}</span>
+                      </p>
+                    ) : null}
                   </div>
                   {c.statut_paiement === "echoue" ? (
                     <Badge variant="destructive">Paiement refusé</Badge>
+                  ) : dejaPaye > 0 ? (
+                    <Badge variant="secondary" className="rounded-full">
+                      Paiement partiel
+                    </Badge>
                   ) : null}
-                  <p className="font-display text-xl font-extrabold">{formatFdj(c.total_fdj)}</p>
+                  <div className="text-right">
+                    <p className="font-display text-xl font-extrabold">{formatFdj(c.total_fdj)}</p>
+                    {dejaPaye > 0 ? (
+                      <p className="text-xs font-semibold text-primary">Reste {formatFdj(reste)}</p>
+                    ) : null}
+                  </div>
                 </div>
 
                 {cmdLignes.length > 0 ? (
@@ -254,15 +364,35 @@ function Caisse() {
                 ) : null}
 
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2.5">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="rounded-full"
-                    onClick={() => setTicketCommande(c)}
-                  >
-                    <Printer className="size-4" /> Imprimer ticket
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="rounded-full"
+                      onClick={() => setTicketCommande(c)}
+                    >
+                      <Printer className="size-4" /> Imprimer ticket
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="rounded-full"
+                      onClick={() => setCommandeTableCible(c)}
+                    >
+                      <ArrowRightLeft className="size-4" /> Changer de table
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="rounded-full border-primary/40 text-primary hover:bg-primary/10"
+                      onClick={() => setCommandeDivisionCible(c)}
+                    >
+                      <Split className="size-4" /> Diviser l'addition
+                    </Button>
+                  </div>
                   <div className="flex flex-wrap gap-2">
                     {MODES.map((m) => (
                       <Button
@@ -357,6 +487,39 @@ function Caisse() {
         modesAutorises={["client", "cuisine"]}
         formatInitial="80mm"
       />
+
+      <ModalChangerTable
+        ouvert={!!commandeTableCible}
+        commande={commandeTableCible}
+        onFermer={() => setCommandeTableCible(null)}
+        onConfirme={(commandeId, nouvelleTable) =>
+          setCommandes((actuel) =>
+            actuel.map((c) => (c.id === commandeId ? { ...c, numero_table: nouvelleTable } : c)),
+          )
+        }
+      />
+
+      <ModalDiviserAddition
+        ouvert={!!commandeDivisionCible}
+        commande={commandeDivisionCible}
+        lignes={commandeDivisionCible ? (lignes[commandeDivisionCible.id] ?? []) : []}
+        onFermer={() => setCommandeDivisionCible(null)}
+        onCommandeMaj={gererMajDivision}
+      />
+
+      <Dialog open={rapportsOuverts} onOpenChange={setRapportsOuverts}>
+        <DialogContent className="max-h-[92vh] overflow-y-auto rounded-3xl sm:max-w-5xl">
+          <DialogHeader>
+            <DialogTitle className="font-display text-2xl font-bold">
+              Rapports financiers & Exports
+            </DialogTitle>
+            <DialogDescription>
+              Consultez vos chiffres d'affaires encaissés et exportez vos bilans en Excel ou PDF.
+            </DialogDescription>
+          </DialogHeader>
+          <RapportsFinanciers />
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

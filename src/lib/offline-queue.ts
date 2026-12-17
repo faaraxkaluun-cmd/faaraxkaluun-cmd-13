@@ -4,7 +4,9 @@ const CLE_FILE = "qr_admin_file_attente_v1";
 const CLE_CACHE_COMMANDES = "qr_admin_cache_commandes_v1";
 const CLE_CACHE_LIGNES = "qr_admin_cache_lignes_v1";
 
-export type ChampsMaj = Partial<Pick<Commande, "statut" | "statut_paiement" | "servie_at">>;
+export type ChampsMaj = Partial<
+  Pick<Commande, "statut" | "statut_paiement" | "servie_at" | "numero_table" | "montant_paye_fdj">
+>;
 
 export type OperationEnAttente = {
   commandeId: string;

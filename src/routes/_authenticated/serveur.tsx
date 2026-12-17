@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   ArrowLeft,
+  ArrowRightLeft,
   Ban,
   CheckCheck,
   ChefHat,
@@ -16,6 +17,7 @@ import {
 
 import { supabase } from "@/integrations/supabase/client";
 import { TicketImpression } from "@/components/TicketImpression";
+import { ModalChangerTable } from "@/components/ModalChangerTable";
 import { BandeauAppelsServeur } from "@/components/BandeauAppelsServeur";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -90,6 +92,7 @@ function VueServeur() {
   const [synchro, setSynchro] = useState(false);
   const [tablesOuvertes, setTablesOuvertes] = useState<Record<number, boolean>>({});
   const [ticketCommande, setTicketCommande] = useState<Commande | null>(null);
+  const [commandeTableCible, setCommandeTableCible] = useState<Commande | null>(null);
   /** Derniers statuts connus, pour n'alerter qu'au passage réel en « Prête ». */
   const statutsRef = useRef<Record<string, StatutCommande>>({});
 
@@ -424,6 +427,7 @@ function VueServeur() {
                           lignes={lignes[commande.id] ?? []}
                           onMaj={majCommande}
                           onImprimer={setTicketCommande}
+                          onChangerTable={setCommandeTableCible}
                         />
                       ))}
                     </div>
@@ -449,6 +453,17 @@ function VueServeur() {
         modesAutorises={["cuisine", "client"]}
         formatInitial="80mm"
       />
+
+      <ModalChangerTable
+        ouvert={!!commandeTableCible}
+        commande={commandeTableCible}
+        onFermer={() => setCommandeTableCible(null)}
+        onConfirme={(commandeId, nouvelleTable) =>
+          setCommandes((actuel) =>
+            actuel.map((c) => (c.id === commandeId ? { ...c, numero_table: nouvelleTable } : c)),
+          )
+        }
+      />
     </div>
   );
 }
@@ -458,11 +473,13 @@ function CarteCommandeServeur({
   lignes,
   onMaj,
   onImprimer,
+  onChangerTable,
 }: {
   commande: Commande;
   lignes: LigneCommande[];
   onMaj: (id: string, champs: ChampsMaj) => Promise<void>;
   onImprimer: (commande: Commande) => void;
+  onChangerTable: (commande: Commande) => void;
 }) {
   const annulee = commande.statut === "annulee";
   const servie = commande.statut === "servie";
@@ -558,6 +575,16 @@ function CarteCommandeServeur({
         >
           <Printer className="size-4" /> Imprimer ticket
         </Button>
+        {commande.statut_paiement !== "paye" && !annulee ? (
+          <Button
+            type="button"
+            variant="outline"
+            className="rounded-full"
+            onClick={() => onChangerTable(commande)}
+          >
+            <ArrowRightLeft className="size-4" /> Changer de table
+          </Button>
+        ) : null}
         {!terminee ? (
           <Button
             className="flex-1 rounded-full"

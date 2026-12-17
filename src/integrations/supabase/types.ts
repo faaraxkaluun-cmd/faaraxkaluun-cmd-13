@@ -87,17 +87,21 @@ export type Database = {
       commandes: {
         Row: {
           adresse_livraison: string | null;
+          code_promo_utilise: string | null;
           created_at: string;
+          fidelite_utilisee: boolean;
           frais_livraison_fdj: number;
           id: string;
           jeton_suivi: string | null;
           mode_paiement: string;
+          montant_paye_fdj: number;
           nom_client: string | null;
           note: string | null;
           numero: number;
           numero_table: number;
           paiement_verifie_at: string | null;
           reference_paiement: string | null;
+          remise_fdj: number;
           restaurant_id: string;
           servie_at: string | null;
           statut: string;
@@ -109,17 +113,21 @@ export type Database = {
         };
         Insert: {
           adresse_livraison?: string | null;
+          code_promo_utilise?: string | null;
           created_at?: string;
+          fidelite_utilisee?: boolean;
           frais_livraison_fdj?: number;
           id?: string;
           jeton_suivi?: string | null;
           mode_paiement?: string;
+          montant_paye_fdj?: number;
           nom_client?: string | null;
           note?: string | null;
           numero?: number;
           numero_table: number;
           paiement_verifie_at?: string | null;
           reference_paiement?: string | null;
+          remise_fdj?: number;
           restaurant_id: string;
           servie_at?: string | null;
           statut?: string;
@@ -131,17 +139,21 @@ export type Database = {
         };
         Update: {
           adresse_livraison?: string | null;
+          code_promo_utilise?: string | null;
           created_at?: string;
+          fidelite_utilisee?: boolean;
           frais_livraison_fdj?: number;
           id?: string;
           jeton_suivi?: string | null;
           mode_paiement?: string;
+          montant_paye_fdj?: number;
           nom_client?: string | null;
           note?: string | null;
           numero?: number;
           numero_table?: number;
           paiement_verifie_at?: string | null;
           reference_paiement?: string | null;
+          remise_fdj?: number;
           restaurant_id?: string;
           servie_at?: string | null;
           statut?: string;
@@ -154,6 +166,103 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "commandes_restaurant_id_fkey";
+            columns: ["restaurant_id"];
+            isOneToOne: false;
+            referencedRelation: "restaurants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      codes_promo: {
+        Row: {
+          actif: boolean;
+          code: string;
+          created_at: string;
+          date_fin: string | null;
+          id: string;
+          max_utilisations: number | null;
+          minimum_commande_fdj: number;
+          restaurant_id: string;
+          type_remise: string;
+          utilisations_actuelles: number;
+          valeur_remise: number;
+        };
+        Insert: {
+          actif?: boolean;
+          code: string;
+          created_at?: string;
+          date_fin?: string | null;
+          id?: string;
+          max_utilisations?: number | null;
+          minimum_commande_fdj?: number;
+          restaurant_id: string;
+          type_remise: string;
+          utilisations_actuelles?: number;
+          valeur_remise: number;
+        };
+        Update: {
+          actif?: boolean;
+          code?: string;
+          created_at?: string;
+          date_fin?: string | null;
+          id?: string;
+          max_utilisations?: number | null;
+          minimum_commande_fdj?: number;
+          restaurant_id?: string;
+          type_remise?: string;
+          utilisations_actuelles?: number;
+          valeur_remise?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "codes_promo_restaurant_id_fkey";
+            columns: ["restaurant_id"];
+            isOneToOne: false;
+            referencedRelation: "restaurants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      fidelite_clients: {
+        Row: {
+          created_at: string;
+          derniere_commande_at: string | null;
+          id: string;
+          nb_commandes: number;
+          recompenses_disponibles: number;
+          recompenses_utilisees: number;
+          restaurant_id: string;
+          telephone: string;
+          total_depense_fdj: number;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          derniere_commande_at?: string | null;
+          id?: string;
+          nb_commandes?: number;
+          recompenses_disponibles?: number;
+          recompenses_utilisees?: number;
+          restaurant_id: string;
+          telephone: string;
+          total_depense_fdj?: number;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          derniere_commande_at?: string | null;
+          id?: string;
+          nb_commandes?: number;
+          recompenses_disponibles?: number;
+          recompenses_utilisees?: number;
+          restaurant_id?: string;
+          telephone?: string;
+          total_depense_fdj?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "fidelite_clients_restaurant_id_fkey";
             columns: ["restaurant_id"];
             isOneToOne: false;
             referencedRelation: "restaurants";
@@ -320,6 +429,54 @@ export type Database = {
           },
         ];
       };
+      paiements_addition: {
+        Row: {
+          commande_id: string;
+          created_at: string;
+          id: string;
+          mode_paiement: string;
+          montant_fdj: number;
+          payeur_label: string | null;
+          reference: string | null;
+          restaurant_id: string;
+        };
+        Insert: {
+          commande_id: string;
+          created_at?: string;
+          id?: string;
+          mode_paiement: string;
+          montant_fdj: number;
+          payeur_label?: string | null;
+          reference?: string | null;
+          restaurant_id: string;
+        };
+        Update: {
+          commande_id?: string;
+          created_at?: string;
+          id?: string;
+          mode_paiement?: string;
+          montant_fdj?: number;
+          payeur_label?: string | null;
+          reference?: string | null;
+          restaurant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "paiements_addition_commande_id_fkey";
+            columns: ["commande_id"];
+            isOneToOne: false;
+            referencedRelation: "commandes";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "paiements_addition_restaurant_id_fkey";
+            columns: ["restaurant_id"];
+            isOneToOne: false;
+            referencedRelation: "restaurants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       plats: {
         Row: {
           categorie_id: string;
@@ -427,6 +584,10 @@ export type Database = {
           boutique_active: boolean;
           created_at: string;
           description: string | null;
+          fidelite_active: boolean;
+          fidelite_seuil_commandes: number;
+          fidelite_type_remise: string;
+          fidelite_valeur_remise: number;
           frais_livraison_fdj: number;
           heure_fermeture: string | null;
           heure_ouverture: string | null;
@@ -448,6 +609,10 @@ export type Database = {
           boutique_active?: boolean;
           created_at?: string;
           description?: string | null;
+          fidelite_active?: boolean;
+          fidelite_seuil_commandes?: number;
+          fidelite_type_remise?: string;
+          fidelite_valeur_remise?: number;
           frais_livraison_fdj?: number;
           heure_fermeture?: string | null;
           heure_ouverture?: string | null;
@@ -469,6 +634,10 @@ export type Database = {
           boutique_active?: boolean;
           created_at?: string;
           description?: string | null;
+          fidelite_active?: boolean;
+          fidelite_seuil_commandes?: number;
+          fidelite_type_remise?: string;
+          fidelite_valeur_remise?: number;
           frais_livraison_fdj?: number;
           heure_fermeture?: string | null;
           heure_ouverture?: string | null;
@@ -496,6 +665,10 @@ export type Database = {
         Args: { _commande_id: string; _jeton: string; _restaurant_id: string };
         Returns: boolean;
       };
+      consulter_fidelite_client: {
+        Args: { p_restaurant_id: string; p_telephone: string };
+        Returns: Json;
+      };
       get_auth_restaurant_id: { Args: never; Returns: string };
       has_role: {
         Args: { _role: Database["public"]["Enums"]["app_role"] };
@@ -518,6 +691,10 @@ export type Database = {
           total_fdj: number;
           type_commande: string;
         }[];
+      };
+      valider_code_promo: {
+        Args: { p_code: string; p_restaurant_id: string; p_sous_total: number };
+        Returns: Json;
       };
     };
     Enums: {
