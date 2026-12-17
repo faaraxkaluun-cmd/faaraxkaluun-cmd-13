@@ -16,6 +16,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -70,6 +71,7 @@ const formulaireVide = {
   prix: "",
   categorie_id: "",
   image_url: "",
+  stock_portions: "",
 };
 
 function creerGroupeVide(type: "unique" | "multiple" = "unique"): GroupeOptionPlat {
@@ -102,6 +104,7 @@ export function GestionPlats() {
   const [platEdition, setPlatEdition] = useState<Plat | null>(null);
   const [nomEdition, setNomEdition] = useState("");
   const [descEdition, setDescEdition] = useState("");
+  const [stockEdition, setStockEdition] = useState("");
   const [optionsEdition, setOptionsEdition] = useState<GroupeOptionPlat[]>([]);
   const [sauveEdition, setSauveEdition] = useState(false);
 
@@ -175,6 +178,8 @@ export function GestionPlats() {
     const categorie = categories.find((c) => c.id === form.categorie_id);
     const ordre = plats.filter((p) => p.categorie_id === form.categorie_id).length;
     const optionsNettoyees = normaliserOptionsConfig(optionsForm);
+    const stockBrut = form.stock_portions.trim();
+    const stockPortions = stockBrut === "" ? null : Math.max(0, Math.round(Number(stockBrut) || 0));
     const { data, error } = await supabase
       .from("plats")
       .insert({
@@ -186,6 +191,8 @@ export function GestionPlats() {
         image_url: form.image_url.trim() || null,
         ordre,
         options_config: optionsNettoyees as unknown as Json,
+        stock_portions: stockPortions,
+        ...(stockPortions === 0 ? { disponible: false } : {}),
       })
       .select()
       .single();
@@ -206,6 +213,11 @@ export function GestionPlats() {
     setPlatEdition(plat);
     setNomEdition(plat.nom);
     setDescEdition(plat.description ?? "");
+    setStockEdition(
+      plat.stock_portions !== null && plat.stock_portions !== undefined
+        ? String(plat.stock_portions)
+        : "",
+    );
     setOptionsEdition(normaliserOptionsConfig(plat.options_config));
   }
 
@@ -214,12 +226,22 @@ export function GestionPlats() {
     if (!platEdition || nomEdition.trim().length < 2 || sauveEdition) return;
     setSauveEdition(true);
     const optionsNettoyees = normaliserOptionsConfig(optionsEdition);
+    const stockBrut = stockEdition.trim();
+    const stockPortions = stockBrut === "" ? null : Math.max(0, Math.round(Number(stockBrut) || 0));
+    const majDisponible =
+      stockPortions !== null && stockPortions > 0
+        ? true
+        : stockPortions === 0
+          ? false
+          : platEdition.disponible;
     const { error } = await supabase
       .from("plats")
       .update({
         nom: nomEdition.trim(),
         description: descEdition.trim() || null,
         options_config: optionsNettoyees as unknown as Json,
+        stock_portions: stockPortions,
+        ...(stockPortions !== null ? { disponible: majDisponible } : {}),
       })
       .eq("id", platEdition.id);
     setSauveEdition(false);
@@ -235,6 +257,8 @@ export function GestionPlats() {
               nom: nomEdition.trim(),
               description: descEdition.trim() || null,
               options_config: optionsNettoyees,
+              stock_portions: stockPortions,
+              disponible: stockPortions !== null ? majDisponible : p.disponible,
             }
           : p,
       ),
@@ -320,16 +344,36 @@ export function GestionPlats() {
           </div>
         </div>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="plat-description">Description</Label>
-          <Textarea
-            id="plat-description"
-            value={form.description}
-            onChange={(e) => setForm({ ...form, description: e.target.value })}
-            placeholder="Ingrédients, accompagnement…"
-            maxLength={300}
-            rows={2}
-          />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="plat-description">Description</Label>
+            <Textarea
+              id="plat-description"
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              placeholder="Ingrédients, accompagnement…"
+              maxLength={300}
+              rows={2}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="plat-stock">Stock (portions restantes — vide = illimité)</Label>
+            <Input
+              id="plat-stock"
+              inputMode="numeric"
+              value={form.stock_portions}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  stock_portions: e.target.value.replace(/[^\d]/g, "").slice(0, 5),
+                })
+              }
+              placeholder="Illimité"
+            />
+            <p className="text-xs text-muted-foreground">
+              Laissez vide pour un stock illimité, ou indiquez un nombre de portions.
+            </p>
+          </div>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
@@ -516,6 +560,30 @@ export function GestionPlats() {
                               {nbGroupes} groupe{nbGroupes > 1 ? "s" : ""} d'options
                             </span>
                           ) : null}
+                          {plat.stock_portions === 0 ? (
+                            <Badge variant="destructive" className="rounded-full text-[11px]">
+                              Stock : 0 (Épuisé)
+                            </Badge>
+                          ) : plat.stock_portions !== null && plat.stock_portions !== undefined ? (
+                            <Badge
+                              variant="outline"
+                              className={cn(
+                                "rounded-full text-[11px]",
+                                plat.stock_portions <= 5
+                                  ? "border-amber-500/60 bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                                  : "text-foreground",
+                              )}
+                            >
+                              {plat.stock_portions} portion{plat.stock_portions > 1 ? "s" : ""}
+                            </Badge>
+                          ) : (
+                            <Badge
+                              variant="outline"
+                              className="rounded-full text-[11px] text-muted-foreground"
+                            >
+                              Stock illimité
+                            </Badge>
+                          )}
                         </div>
                       </div>
                       <Button
@@ -526,7 +594,7 @@ export function GestionPlats() {
                         onClick={() => ouvrirEdition(plat)}
                       >
                         <SlidersHorizontal className="size-3.5" />
-                        Options
+                        Options & stock
                       </Button>
                       <Button
                         size="icon"
@@ -630,6 +698,20 @@ export function GestionPlats() {
                 maxLength={300}
                 rows={2}
               />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-plat-stock">Stock (portions restantes — vide = illimité)</Label>
+              <Input
+                id="edit-plat-stock"
+                inputMode="numeric"
+                value={stockEdition}
+                onChange={(e) => setStockEdition(e.target.value.replace(/[^\d]/g, "").slice(0, 5))}
+                placeholder="Illimité"
+              />
+              <p className="text-xs text-muted-foreground">
+                Remettre un stock supérieur à 0 repasse automatiquement le plat en disponible.
+              </p>
             </div>
 
             <EditeurOptionsPlat groupes={optionsEdition} onChange={setOptionsEdition} />

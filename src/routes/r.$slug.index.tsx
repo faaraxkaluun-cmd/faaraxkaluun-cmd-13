@@ -15,6 +15,9 @@ import {
   Copy,
   Check,
   Printer,
+  BellRing,
+  Receipt,
+  Clock,
 } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -43,6 +46,7 @@ import { TicketImpression } from "@/components/TicketImpression";
 import { cn } from "@/lib/utils";
 import {
   cleOptionsChoisies,
+  estRestaurantOuvert,
   formatFdj,
   genererJetonSuivi,
   LIBELLE_PAIEMENT,
@@ -58,6 +62,7 @@ import {
   type OptionChoisie,
   type Plat,
   type StatutCommande,
+  type TypeAppelServeur,
 } from "@/lib/menu";
 
 import { dateCourte, jourLocal, offreValide } from "@/lib/offres";
@@ -173,6 +178,12 @@ function VueClient() {
         telephone: string | null;
         logo_url: string | null;
         statut_abonnement: string;
+        boutique_active: boolean;
+        horaires: string | null;
+        horaires_auto: boolean;
+        heure_ouverture: string | null;
+        heure_fermeture: string | null;
+        jours_fermes: number[] | null;
       }
     | null
     | undefined
@@ -201,6 +212,13 @@ function VueClient() {
     commande: Commande;
     lignes: LigneCommande[];
   } | null>(null);
+  const [maintenant, setMaintenant] = useState<Date>(() => new Date());
+  const [appelEnCours, setAppelEnCours] = useState<TypeAppelServeur | null>(null);
+  const [appelEnAttenteTable, setAppelEnAttenteTable] = useState<TypeAppelServeur | null>(null);
+  const [cooldownsAppels, setCooldownsAppels] = useState<Partial<Record<TypeAppelServeur, number>>>(
+    {},
+  );
+  const [horlogeMs, setHorlogeMs] = useState<number>(() => Date.now());
 
   useEffect(() => {
     setDetailsLocaux(lireDetailsLocaux());
@@ -276,11 +294,34 @@ function VueClient() {
   }, []);
 
   useEffect(() => {
+    const timer = window.setInterval(() => setMaintenant(new Date()), 60000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    const hasActive = Object.values(cooldownsAppels).some((exp) => exp && exp > Date.now());
+    if (!hasActive) return;
+    const timer = window.setInterval(() => {
+      const now = Date.now();
+      setHorlogeMs(now);
+      setCooldownsAppels((actuel) => {
+        const restant: Partial<Record<TypeAppelServeur, number>> = {};
+        if (actuel.serveur && actuel.serveur > now) restant.serveur = actuel.serveur;
+        if (actuel.addition && actuel.addition > now) restant.addition = actuel.addition;
+        return restant;
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [cooldownsAppels]);
+
+  useEffect(() => {
     let actif = true;
     void (async () => {
       const { data: r } = await supabase
         .from("restaurants")
-        .select("id, nom, adresse, telephone, logo_url, statut_abonnement")
+        .select(
+          "id, nom, adresse, telephone, logo_url, statut_abonnement, boutique_active, horaires, horaires_auto, heure_ouverture, heure_fermeture, jours_fermes",
+        )
         .eq("slug", slug)
         .maybeSingle();
       if (!actif) return;
@@ -317,7 +358,43 @@ function VueClient() {
   );
   const nbArticles = useMemo(() => panier.reduce((n, l) => n + l.quantite, 0), [panier]);
 
-  function ajouterLigne(plat: Plat, options: OptionChoisie[] = []) {
+  const etatOuverture = useMemo(
+    () => (resto ? estRestaurantOuvert(resto, maintenant) : null),
+    [resto, maintenant],
+  );
+  const ferme = resto ? !(etatOuverture?.ouvert ?? true) : false;
+
+  function quantiteDansPanierPourPlat(platId: string): number {
+    return panier.filter((l) => l.plat.id === platId).reduce((s, l) => s + l.quantite, 0);
+  }
+
+  function peutAjouterPlat(plat: Plat): boolean {
+    if (ferme) return false;
+    if (!plat.disponible || plat.stock_portions === 0) return false;
+    if (plat.stock_portions !== null && plat.stock_portions !== undefined) {
+      return quantiteDansPanierPourPlat(plat.id) < plat.stock_portions;
+    }
+    return true;
+  }
+
+  function ajouterLigne(plat: Plat, options: OptionChoisie[] = []): boolean {
+    if (ferme) {
+      toast.error("Le restaurant est actuellement fermé.");
+      return false;
+    }
+    if (!plat.disponible || plat.stock_portions === 0) {
+      toast.error(`« ${plat.nom} » est épuisé.`);
+      return false;
+    }
+    const qteActuelle = quantiteDansPanierPourPlat(plat.id);
+    if (
+      plat.stock_portions !== null &&
+      plat.stock_portions !== undefined &&
+      qteActuelle >= plat.stock_portions
+    ) {
+      toast.error(`Stock maximum atteint (${plat.stock_portions} portion(s) disponible(s)).`);
+      return false;
+    }
     const cle = `${plat.id}::${cleOptionsChoisies(options)}`;
     const prixUnitaireFdj = plat.prix_fdj + supplementOptionsFdj(options);
     setPanier((actuel) => {
@@ -327,9 +404,24 @@ function VueClient() {
       }
       return [...actuel, { cle, plat, quantite: 1, options, prixUnitaireFdj }];
     });
+    return true;
   }
 
   function modifierQuantite(cle: string, delta: number) {
+    if (delta > 0) {
+      const ligne = panier.find((l) => l.cle === cle);
+      if (ligne) {
+        const stock = ligne.plat.stock_portions;
+        if (
+          stock !== null &&
+          stock !== undefined &&
+          quantiteDansPanierPourPlat(ligne.plat.id) + delta > stock
+        ) {
+          toast.error(`Plus que ${stock} portion(s) disponible(s) pour ${ligne.plat.nom}.`);
+          return;
+        }
+      }
+    }
     setPanier((actuel) =>
       actuel
         .map((l) => (l.cle === cle ? { ...l, quantite: l.quantite + delta } : l))
@@ -338,12 +430,64 @@ function VueClient() {
   }
 
   function gererClicAjout(plat: Plat) {
+    if (!peutAjouterPlat(plat)) {
+      if (ferme) {
+        toast.error("Le restaurant est actuellement fermé.");
+      } else if (!plat.disponible || plat.stock_portions === 0) {
+        toast.error(`« ${plat.nom} » est épuisé.`);
+      } else {
+        toast.error(`Stock maximum atteint pour « ${plat.nom} ».`);
+      }
+      return;
+    }
     const groupes = normaliserOptionsConfig(plat.options_config);
     if (groupes.length > 0) {
       setPlatApercu(plat);
       return;
     }
     ajouterLigne(plat, []);
+  }
+
+  function secondesRestantesCooldown(type: TypeAppelServeur): number {
+    const exp = cooldownsAppels[type];
+    if (!exp || exp <= horlogeMs) return 0;
+    return Math.ceil((exp - horlogeMs) / 1000);
+  }
+
+  async function envoyerAppelServeur(type: TypeAppelServeur, tableCible?: number) {
+    if (ferme) {
+      toast.error("Le restaurant est actuellement fermé.");
+      return;
+    }
+    const numTable = tableCible ?? table;
+    if (!numTable) {
+      setAppelEnAttenteTable(type);
+      return;
+    }
+    const restant = secondesRestantesCooldown(type);
+    if (restant > 0) {
+      toast.info(`Merci de patienter ${restant}s avant de renvoyer cette demande.`);
+      return;
+    }
+    if (!resto?.id || appelEnCours) return;
+    setAppelEnCours(type);
+    const { error } = await supabase.from("appels_serveur").insert({
+      restaurant_id: resto.id,
+      numero_table: numTable,
+      type,
+    });
+    setAppelEnCours(null);
+    if (error) {
+      toast.error("Impossible d'envoyer votre demande. Adressez-vous au serveur.");
+      return;
+    }
+    const now = Date.now();
+    setHorlogeMs(now);
+    setCooldownsAppels((actuel) => ({ ...actuel, [type]: now + 30000 }));
+    toast.success(`Le serveur arrive à la table ${numTable}`, {
+      description:
+        type === "addition" ? "Avec votre addition." : "Votre appel a bien été transmis.",
+    });
   }
 
   async function copierTelephoneRestaurant() {
@@ -357,6 +501,10 @@ function VueClient() {
   }
 
   async function envoyerCommande() {
+    if (ferme) {
+      toast.error("Le restaurant est actuellement fermé.");
+      return;
+    }
     if (!table) {
       toast.error("Choisissez d'abord votre numéro de table.");
       return;
@@ -433,6 +581,23 @@ function VueClient() {
       setSuivis((actuel) => [commandeComplete, ...actuel]);
       setConfirmee({ commande: commandeComplete, lignes: lignesRecu });
 
+      const quantitesCommandees = new Map<string, number>();
+      panier.forEach((l) => {
+        quantitesCommandees.set(l.plat.id, (quantitesCommandees.get(l.plat.id) ?? 0) + l.quantite);
+      });
+      setPlats((actuel) =>
+        actuel.map((p) => {
+          const qte = quantitesCommandees.get(p.id);
+          if (!qte || p.stock_portions === null || p.stock_portions === undefined) return p;
+          const restant = Math.max(0, p.stock_portions - qte);
+          return {
+            ...p,
+            stock_portions: restant,
+            disponible: restant === 0 ? false : p.disponible,
+          };
+        }),
+      );
+
       setPanier([]);
       setNote("");
       setRefDmoney("");
@@ -479,7 +644,8 @@ function VueClient() {
       </div>
     );
   }
-  const suspendu = resto ? ["suspendu", "expire"].includes(resto.statut_abonnement) : false;
+  const cdServeur = secondesRestantesCooldown("serveur");
+  const cdAddition = secondesRestantesCooldown("addition");
 
   return (
     <div className="min-h-screen bg-background pb-28">
@@ -509,10 +675,18 @@ function VueClient() {
             {resto?.adresse ? `${resto.adresse} — ` : ""}Commandez depuis votre table, payez en
             D-Money, Waafi ou espèces.
           </p>
-          {suspendu ? (
-            <p className="mt-3 rounded-xl bg-destructive px-3 py-2 text-sm font-semibold text-destructive-foreground">
-              Les commandes en ligne sont momentanément indisponibles. Adressez-vous au serveur.
-            </p>
+          {ferme ? (
+            <div className="mt-4 flex items-start gap-3 rounded-2xl border border-destructive/40 bg-destructive px-4 py-3 text-destructive-foreground">
+              <Clock className="mt-0.5 size-5 shrink-0" />
+              <div className="text-sm">
+                <p className="font-bold">Restaurant actuellement fermé</p>
+                <p className="mt-0.5 text-xs opacity-90">
+                  {etatOuverture?.raison === "suspendu"
+                    ? "Les commandes en ligne sont momentanément indisponibles."
+                    : `Horaires : ${etatOuverture?.resumeHoraires ?? "consulter le restaurant"}. Les nouvelles commandes et appels serveur sont désactivés.`}
+                </p>
+              </div>
+            </div>
           ) : null}
         </div>
       </header>
@@ -562,6 +736,32 @@ function VueClient() {
             ))}
           </section>
         ) : null}
+
+        <section
+          aria-label="Actions rapides à table"
+          className="grid grid-cols-2 gap-3 rounded-3xl border bg-card p-3 shadow-sm"
+        >
+          <Button
+            type="button"
+            variant="outline"
+            className="h-auto flex-col gap-1 rounded-2xl py-3 text-xs font-semibold sm:flex-row sm:text-sm"
+            disabled={ferme || appelEnCours !== null || cdServeur > 0}
+            onClick={() => void envoyerAppelServeur("serveur")}
+          >
+            <BellRing className="size-4 text-primary" />
+            <span>{cdServeur > 0 ? `Serveur (${cdServeur}s)` : "Appeler le serveur"}</span>
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-auto flex-col gap-1 rounded-2xl py-3 text-xs font-semibold sm:flex-row sm:text-sm"
+            disabled={ferme || appelEnCours !== null || cdAddition > 0}
+            onClick={() => void envoyerAppelServeur("addition")}
+          >
+            <Receipt className="size-4 text-amber-600" />
+            <span>{cdAddition > 0 ? `Addition (${cdAddition}s)` : "Demander l'addition"}</span>
+          </Button>
+        </section>
 
         <section className="rounded-3xl border bg-card p-4 shadow-sm">
           <div className="flex items-center gap-2">
@@ -661,10 +861,17 @@ function VueClient() {
               const lignesPlat = panier.filter((l) => l.plat.id === plat.id);
               const qteTotale = lignesPlat.reduce((s, l) => s + l.quantite, 0);
               const ligneSimple = !aOptions ? lignesPlat[0] : undefined;
+              const stock = plat.stock_portions ?? null;
+              const epuise = !plat.disponible || stock === 0;
+              const stockFaible = !epuise && stock !== null && stock > 0 && stock <= 5;
+              const stockAtteint = stock !== null && qteTotale >= stock;
               return (
                 <article
                   key={plat.id}
-                  className="group flex flex-col rounded-3xl border bg-card pb-4 shadow-sm transition-shadow duration-300 hover:shadow-lg"
+                  className={cn(
+                    "group flex flex-col rounded-3xl border bg-card pb-4 shadow-sm transition-shadow duration-300 hover:shadow-lg",
+                    epuise && "opacity-75",
+                  )}
                 >
                   <PhotoPlatFlottante
                     src={plat.image_url}
@@ -672,13 +879,27 @@ function VueClient() {
                     onClick={() => setPlatApercu(plat)}
                   />
                   <div className="flex flex-1 flex-col px-4 pt-3">
-                    <h3 className="text-base font-bold leading-snug">{plat.nom}</h3>
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="text-base font-bold leading-snug">{plat.nom}</h3>
+                      {epuise ? (
+                        <Badge variant="destructive" className="shrink-0 rounded-full text-[11px]">
+                          Épuisé
+                        </Badge>
+                      ) : stockFaible ? (
+                        <Badge
+                          variant="outline"
+                          className="shrink-0 rounded-full border-amber-500/60 bg-amber-500/15 text-[11px] font-semibold text-amber-700 dark:text-amber-300"
+                        >
+                          Plus que {stock} restant{stock > 1 ? "s" : ""}
+                        </Badge>
+                      ) : null}
+                    </div>
                     {plat.description ? (
                       <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
                         {plat.description}
                       </p>
                     ) : null}
-                    {aOptions ? (
+                    {aOptions && !epuise ? (
                       <p className="mt-1 text-xs font-medium text-primary">
                         Tailles / suppléments au choix
                       </p>
@@ -687,10 +908,15 @@ function VueClient() {
                       <span className="font-display text-lg font-bold tabular-nums text-primary">
                         {formatFdj(plat.prix_fdj)}
                       </span>
-                      {aOptions ? (
+                      {epuise ? (
+                        <Button className="rounded-full" size="sm" variant="secondary" disabled>
+                          Épuisé
+                        </Button>
+                      ) : aOptions ? (
                         <Button
                           className="rounded-full"
                           size="sm"
+                          disabled={ferme || stockAtteint}
                           onClick={() => gererClicAjout(plat)}
                         >
                           <Plus className="size-4" />
@@ -713,6 +939,7 @@ function VueClient() {
                           <Button
                             size="icon"
                             className="size-8 rounded-full"
+                            disabled={ferme || stockAtteint}
                             onClick={() => modifierQuantite(ligneSimple.cle, 1)}
                             aria-label={`Ajouter un ${plat.nom}`}
                           >
@@ -723,6 +950,7 @@ function VueClient() {
                         <Button
                           className="rounded-full"
                           size="sm"
+                          disabled={ferme}
                           onClick={() => gererClicAjout(plat)}
                         >
                           <Plus className="size-4" /> Ajouter
@@ -788,6 +1016,9 @@ function VueClient() {
             <ul className="divide-y rounded-2xl border bg-card">
               {panier.map((l) => {
                 const resume = resumeOptionsChoisies(l.options);
+                const stockMax = l.plat.stock_portions ?? null;
+                const stockAtteintLigne =
+                  stockMax !== null && quantiteDansPanierPourPlat(l.plat.id) >= stockMax;
                 return (
                   <li key={l.cle} className="flex items-center gap-3 p-3">
                     <div className="min-w-0 flex-1">
@@ -814,6 +1045,7 @@ function VueClient() {
                         size="icon"
                         variant="outline"
                         className="size-7 rounded-full"
+                        disabled={ferme || stockAtteintLigne}
                         onClick={() => modifierQuantite(l.cle, 1)}
                         aria-label="Ajouter"
                       >
@@ -936,11 +1168,15 @@ function VueClient() {
 
             <Button
               className="h-13 w-full rounded-2xl py-6 text-base"
-              disabled={envoi || !table}
+              disabled={envoi || !table || ferme}
               onClick={() => void envoyerCommande()}
             >
               <ChefHat className="size-5" />
-              {envoi ? "Envoi en cours…" : `Commander · ${LIBELLE_PAIEMENT[mode]}`}
+              {ferme
+                ? "Restaurant fermé"
+                : envoi
+                  ? "Envoi en cours…"
+                  : `Commander · ${LIBELLE_PAIEMENT[mode]}`}
             </Button>
             {!table ? (
               <Badge variant="secondary" className="w-full justify-center py-2">
@@ -953,9 +1189,11 @@ function VueClient() {
 
       <DialoguePlat
         plat={platApercu}
+        quantiteEnPanier={platApercu ? quantiteDansPanierPourPlat(platApercu.id) : 0}
+        ferme={ferme}
         onFermer={() => setPlatApercu(null)}
         onAjouter={(plat, options) => {
-          ajouterLigne(plat, options);
+          if (!ajouterLigne(plat, options)) return;
           const resume = resumeOptionsChoisies(options);
           toast.success(`${plat.nom} ajouté à votre commande`, {
             description: resume || undefined,
@@ -963,6 +1201,44 @@ function VueClient() {
           setPlatApercu(null);
         }}
       />
+
+      <Dialog
+        open={appelEnAttenteTable !== null}
+        onOpenChange={(ouvert) => !ouvert && setAppelEnAttenteTable(null)}
+      >
+        <DialogContent className="rounded-3xl sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="font-display text-xl font-bold">
+              {appelEnAttenteTable === "addition"
+                ? "Demander l'addition — Table ?"
+                : "Appeler le serveur — Table ?"}
+            </DialogTitle>
+            <DialogDescription>
+              Indiquez votre numéro de table pour prévenir le serveur immédiatement.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-4 gap-2 pt-2">
+            {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => (
+              <Button
+                key={n}
+                type="button"
+                variant="outline"
+                className="h-11 rounded-xl font-bold"
+                onClick={() => {
+                  const typeCible = appelEnAttenteTable;
+                  setTable(n);
+                  setAppelEnAttenteTable(null);
+                  if (typeCible) {
+                    void envoyerAppelServeur(typeCible, n);
+                  }
+                }}
+              >
+                {n}
+              </Button>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <TicketImpression
         ouvert={!!ticketCible}
@@ -984,10 +1260,14 @@ function VueClient() {
 
 function DialoguePlat({
   plat,
+  quantiteEnPanier,
+  ferme,
   onFermer,
   onAjouter,
 }: {
   plat: Plat | null;
+  quantiteEnPanier: number;
+  ferme: boolean;
   onFermer: () => void;
   onAjouter: (plat: Plat, options: OptionChoisie[]) => void;
 }) {
@@ -1144,13 +1424,27 @@ function DialoguePlat({
                     {formatFdj(prixTotalUnitaire)}
                   </span>
                 </div>
-                <Button
-                  className="rounded-full px-5"
-                  disabled={manquants.length > 0}
-                  onClick={() => onAjouter(plat, optionsChoisies)}
-                >
-                  <Plus className="size-4" /> Ajouter · {formatFdj(prixTotalUnitaire)}
-                </Button>
+                {(() => {
+                  const stock = plat.stock_portions ?? null;
+                  const epuise = !plat.disponible || stock === 0;
+                  const stockAtteint = stock !== null && quantiteEnPanier >= stock;
+                  return (
+                    <Button
+                      className="rounded-full px-5"
+                      disabled={ferme || epuise || stockAtteint || manquants.length > 0}
+                      onClick={() => onAjouter(plat, optionsChoisies)}
+                    >
+                      <Plus className="size-4" />
+                      {epuise
+                        ? "Épuisé"
+                        : stockAtteint
+                          ? "Stock max atteint"
+                          : ferme
+                            ? "Fermé"
+                            : `Ajouter · ${formatFdj(prixTotalUnitaire)}`}
+                    </Button>
+                  );
+                })()}
               </div>
             </div>
           </>

@@ -37,6 +37,21 @@ export type Plat = {
   disponible: boolean;
   ordre: number;
   options_config?: GroupeOptionPlat[] | null;
+  stock_portions?: number | null;
+};
+
+export type TypeAppelServeur = "serveur" | "addition";
+export type StatutAppelServeur = "en_attente" | "traite";
+
+export type AppelServeur = {
+  id: string;
+  restaurant_id: string;
+  numero_table: number;
+  type: TypeAppelServeur;
+  statut: StatutAppelServeur;
+  note: string | null;
+  created_at: string;
+  traite_at: string | null;
 };
 
 export type ModePaiement = "dmoney" | "waafi" | "especes";
@@ -241,4 +256,135 @@ export function genererJetonSuivi(): string {
     return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
   }
   return `${crypto.randomUUID().replace(/-/g, "")}${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+}
+
+export const JOURS_SEMAINE: { valeur: number; court: string; nom: string }[] = [
+  { valeur: 1, court: "Lun", nom: "Lundi" },
+  { valeur: 2, court: "Mar", nom: "Mardi" },
+  { valeur: 3, court: "Mer", nom: "Mercredi" },
+  { valeur: 4, court: "Jeu", nom: "Jeudi" },
+  { valeur: 5, court: "Ven", nom: "Vendredi" },
+  { valeur: 6, court: "Sam", nom: "Samedi" },
+  { valeur: 0, court: "Dim", nom: "Dimanche" },
+];
+
+function parserMinutes(hhmm: string | null | undefined, defautMinutes: number): number {
+  if (!hhmm) return defautMinutes;
+  const m = /^(\d{1,2}):(\d{2})/.exec(hhmm.trim());
+  if (!m) return defautMinutes;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  if (!Number.isFinite(h) || !Number.isFinite(min) || h < 0 || h > 23 || min < 0 || min > 59) {
+    return defautMinutes;
+  }
+  return h * 60 + min;
+}
+
+const JOURS_EN_INDEX: Record<string, number> = {
+  Sun: 0,
+  Mon: 1,
+  Tue: 2,
+  Wed: 3,
+  Thu: 4,
+  Fri: 5,
+  Sat: 6,
+};
+
+function heureEtJourDjibouti(maintenant: Date): { jour: number; minutes: number } {
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "Africa/Djibouti",
+      weekday: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(maintenant);
+    const weekday = parts.find((p) => p.type === "weekday")?.value ?? "Mon";
+    const hourStr = parts.find((p) => p.type === "hour")?.value ?? "12";
+    const minStr = parts.find((p) => p.type === "minute")?.value ?? "00";
+    const hour = Number(hourStr) % 24;
+    const min = Number(minStr) % 60;
+    return {
+      jour: JOURS_EN_INDEX[weekday] ?? maintenant.getUTCDay(),
+      minutes: hour * 60 + min,
+    };
+  } catch {
+    const utcMs = maintenant.getTime() + 3 * 60 * 60 * 1000;
+    const dj = new Date(utcMs);
+    return {
+      jour: dj.getUTCDay(),
+      minutes: dj.getUTCHours() * 60 + dj.getUTCMinutes(),
+    };
+  }
+}
+
+export type EtatOuvertureRestaurant = {
+  ouvert: boolean;
+  raison: "suspendu" | "boutique_fermee" | "jour_ferme" | "hors_horaires" | "ouvert";
+  resumeHoraires: string;
+};
+
+export function estRestaurantOuvert(
+  resto: {
+    statut_abonnement?: string | null;
+    boutique_active?: boolean | null;
+    horaires?: string | null;
+    horaires_auto?: boolean | null;
+    heure_ouverture?: string | null;
+    heure_fermeture?: string | null;
+    jours_fermes?: number[] | null;
+  },
+  maintenant: Date = new Date(),
+): EtatOuvertureRestaurant {
+  const ouvTxt = resto.heure_ouverture?.slice(0, 5) || "11:00";
+  const fermTxt = resto.heure_fermeture?.slice(0, 5) || "23:00";
+  const resumeHoraires = resto.horaires?.trim() ? resto.horaires.trim() : `${ouvTxt} – ${fermTxt}`;
+
+  if (resto.statut_abonnement && ["suspendu", "expire"].includes(resto.statut_abonnement)) {
+    return { ouvert: false, raison: "suspendu", resumeHoraires };
+  }
+  if (resto.boutique_active === false) {
+    return { ouvert: false, raison: "boutique_fermee", resumeHoraires };
+  }
+  if (!resto.horaires_auto) {
+    return { ouvert: true, raison: "ouvert", resumeHoraires };
+  }
+
+  const { jour, minutes } = heureEtJourDjibouti(maintenant);
+  const joursFermes = Array.isArray(resto.jours_fermes) ? resto.jours_fermes : [];
+  const ouvMin = parserMinutes(ouvTxt, 11 * 60);
+  const fermMin = parserMinutes(fermTxt, 23 * 60);
+
+  // Cas fermeture après minuit (ex: 18:00 -> 02:00)
+  if (ouvMin > fermMin) {
+    if (minutes >= ouvMin) {
+      if (joursFermes.includes(jour)) {
+        return { ouvert: false, raison: "jour_ferme", resumeHoraires };
+      }
+      return { ouvert: true, raison: "ouvert", resumeHoraires };
+    }
+    if (minutes < fermMin) {
+      const jourVeille = (jour + 6) % 7;
+      if (joursFermes.includes(jourVeille)) {
+        return { ouvert: false, raison: "jour_ferme", resumeHoraires };
+      }
+      return { ouvert: true, raison: "ouvert", resumeHoraires };
+    }
+    if (joursFermes.includes(jour)) {
+      return { ouvert: false, raison: "jour_ferme", resumeHoraires };
+    }
+    return { ouvert: false, raison: "hors_horaires", resumeHoraires };
+  }
+
+  // Cas classique (ouverture <= fermeture dans la même journée)
+  if (joursFermes.includes(jour)) {
+    return { ouvert: false, raison: "jour_ferme", resumeHoraires };
+  }
+  if (ouvMin === fermMin) {
+    return { ouvert: true, raison: "ouvert", resumeHoraires };
+  }
+  if (minutes >= ouvMin && minutes < fermMin) {
+    return { ouvert: true, raison: "ouvert", resumeHoraires };
+  }
+  return { ouvert: false, raison: "hors_horaires", resumeHoraires };
 }

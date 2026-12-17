@@ -27,7 +27,19 @@ export interface MockPlat {
   disponible: boolean;
   ordre: number;
   options_config?: GroupeOptionPlat[];
+  stock_portions?: number | null;
   created_at: string;
+}
+
+export interface MockAppelServeur {
+  id: string;
+  restaurant_id: string;
+  numero_table: number;
+  type: "serveur" | "addition";
+  statut: "en_attente" | "traite";
+  note: string | null;
+  created_at: string;
+  traite_at: string | null;
 }
 
 export interface MockCommande {
@@ -307,6 +319,7 @@ const DEFAULT_PLATS: MockPlat[] = [
     image_url: "/src/assets/images/dish_langouste_grillee_1797461106808.jpg",
     disponible: true,
     ordre: 3,
+    stock_portions: 4,
     created_at: new Date().toISOString(),
   },
   {
@@ -553,6 +566,7 @@ type TableData = {
   lignes_commande: MockLigneCommande[];
   offres: MockOffre[];
   paiements: MockPaiement[];
+  appels_serveur: MockAppelServeur[];
   profiles: Array<{
     id: string;
     user_id: string;
@@ -571,6 +585,10 @@ type TableData = {
     logo_url: string | null;
     photo_url: string | null;
     horaires: string | null;
+    horaires_auto: boolean;
+    heure_ouverture: string | null;
+    heure_fermeture: string | null;
+    jours_fermes: number[];
     telephone: string | null;
     adresse: string | null;
     statut_abonnement: string;
@@ -612,6 +630,7 @@ class MockDatabase {
       lignes_commande: [...DEFAULT_LIGNES],
       offres: [...DEFAULT_OFFRES],
       paiements: [],
+      appels_serveur: [],
       profiles: [
         {
           id: "prof-1",
@@ -634,6 +653,10 @@ class MockDatabase {
           logo_url: null,
           photo_url: null,
           horaires: "Tous les jours, 11 h – 23 h",
+          horaires_auto: false,
+          heure_ouverture: "11:00",
+          heure_fermeture: "23:00",
+          jours_fermes: [],
           telephone: "+253 21 35 00 00",
           adresse: "Place Menelik, Djibouti",
           statut_abonnement: "actif",
@@ -665,6 +688,12 @@ class MockDatabase {
               d.options_config,
             ]),
           );
+          const defaultStocks = new Map(
+            DEFAULT_PLATS.filter((d) => d.stock_portions !== undefined).map((d) => [
+              d.id,
+              d.stock_portions,
+            ]),
+          );
           this.data.plats = parsed.plats.map((p) => ({
             ...p,
             image_url:
@@ -673,6 +702,8 @@ class MockDatabase {
                 : p.image_url,
             options_config:
               p.options_config !== undefined ? p.options_config : (defaultOptions.get(p.id) ?? []),
+            stock_portions:
+              p.stock_portions !== undefined ? p.stock_portions : (defaultStocks.get(p.id) ?? null),
           }));
         }
         if (parsed.commandes?.length) this.data.commandes = parsed.commandes;
@@ -693,8 +724,17 @@ class MockDatabase {
         }
         if (parsed.offres) this.data.offres = parsed.offres;
         if (parsed.paiements) this.data.paiements = parsed.paiements;
+        if (parsed.appels_serveur) this.data.appels_serveur = parsed.appels_serveur;
         if (parsed.profiles?.length) this.data.profiles = parsed.profiles;
-        if (parsed.restaurants?.length) this.data.restaurants = parsed.restaurants;
+        if (parsed.restaurants?.length) {
+          this.data.restaurants = parsed.restaurants.map((r) => ({
+            ...r,
+            horaires_auto: r.horaires_auto ?? false,
+            heure_ouverture: r.heure_ouverture ?? "11:00",
+            heure_fermeture: r.heure_fermeture ?? "23:00",
+            jours_fermes: Array.isArray(r.jours_fermes) ? r.jours_fermes : [],
+          }));
+        }
         if (parsed.users?.length) this.users = parsed.users;
       }
       const savedUserId = window.localStorage.getItem(USER_STORAGE_KEY);
@@ -727,6 +767,7 @@ class MockDatabase {
           lignes_commande: this.data.lignes_commande,
           offres: this.data.offres,
           paiements: this.data.paiements,
+          appels_serveur: this.data.appels_serveur,
           profiles: this.data.profiles,
           restaurants: this.data.restaurants,
           users: this.users,
@@ -996,9 +1037,19 @@ class MockQueryBuilder<
         const plat = plats.find(
           (p) => p.id === item["plat_id"] && p.restaurant_id === item["restaurant_id"],
         );
-        if (!plat || !plat.disponible) {
+        if (!plat || !plat.disponible || plat.stock_portions === 0) {
           return createMutationResult<T>([], !Array.isArray(values), {
             message: "Ce plat n'appartient pas au restaurant ou n'est pas disponible.",
+          });
+        }
+        const quantite = Math.max(1, Math.round(Number(item["quantite"] ?? 1) || 1));
+        if (
+          plat.stock_portions !== null &&
+          plat.stock_portions !== undefined &&
+          quantite > plat.stock_portions
+        ) {
+          return createMutationResult<T>([], !Array.isArray(values), {
+            message: `Stock insuffisant pour ${plat.nom} (${plat.stock_portions} restant(s)).`,
           });
         }
       }
@@ -1013,6 +1064,10 @@ class MockQueryBuilder<
               logo_url: null,
               photo_url: null,
               horaires: null,
+              horaires_auto: false,
+              heure_ouverture: "11:00",
+              heure_fermeture: "23:00",
+              jours_fermes: [],
               telephone: null,
               adresse: null,
               statut_abonnement: "essai",
@@ -1028,6 +1083,7 @@ class MockQueryBuilder<
                 disponible: true,
                 ordre: 0,
                 options_config: [],
+                stock_portions: null,
               }
             : this.tableName === "offres"
               ? {
@@ -1035,20 +1091,26 @@ class MockQueryBuilder<
                   badge: "Offre",
                   actif: true,
                 }
-              : this.tableName === "commandes"
+              : this.tableName === "appels_serveur"
                 ? {
-                    type_commande: "sur_place",
-                    frais_livraison_fdj: 0,
-                    nom_client: null,
-                    telephone_client: null,
-                    adresse_livraison: null,
-                    reference_paiement: null,
-                    telephone_paiement: null,
-                    paiement_verifie_at: null,
-                    servie_at: null,
+                    statut: "en_attente",
                     note: null,
+                    traite_at: null,
                   }
-                : {};
+                : this.tableName === "commandes"
+                  ? {
+                      type_commande: "sur_place",
+                      frais_livraison_fdj: 0,
+                      nom_client: null,
+                      telephone_client: null,
+                      adresse_livraison: null,
+                      reference_paiement: null,
+                      telephone_paiement: null,
+                      paiement_verifie_at: null,
+                      servie_at: null,
+                      note: null,
+                    }
+                  : {};
 
       const cleanItem = { ...item } as Record<string, unknown>;
       if (this.tableName === "lignes_commande") {
@@ -1107,13 +1169,25 @@ class MockQueryBuilder<
       if (this.tableName === "lignes_commande") {
         const commandes = mockDb.getTable<MockCommande>("commandes");
         const toutesLignes = mockDb.getTable<MockLigneCommande>("lignes_commande");
-        const cid = (record as unknown as MockLigneCommande).commande_id;
+        const ligneInseree = record as unknown as MockLigneCommande;
+        const cid = ligneInseree.commande_id;
         const cmd = commandes.find((c) => c.id === cid);
         if (cmd) {
           const sousTotal = toutesLignes
             .filter((l) => l.commande_id === cid)
             .reduce((s, l) => s + l.quantite * l.prix_unitaire_fdj, 0);
           cmd.total_fdj = sousTotal + (cmd.frais_livraison_fdj || 0);
+        }
+        if (ligneInseree.plat_id) {
+          const plats = mockDb.getTable<MockPlat>("plats");
+          const plat = plats.find((p) => p.id === ligneInseree.plat_id);
+          if (plat && plat.stock_portions !== null && plat.stock_portions !== undefined) {
+            const oldPlat = { ...plat };
+            const suivant = Math.max(0, plat.stock_portions - ligneInseree.quantite);
+            plat.stock_portions = suivant;
+            if (suivant === 0) plat.disponible = false;
+            mockDb.broadcast("plats", "UPDATE", { ...plat }, oldPlat);
+          }
         }
       }
     });

@@ -16,6 +16,7 @@ import {
 
 import { supabase } from "@/integrations/supabase/client";
 import { TicketImpression } from "@/components/TicketImpression";
+import { BandeauAppelsServeur } from "@/components/BandeauAppelsServeur";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -312,6 +313,8 @@ function VueServeur() {
       </div>
 
       <main className="mx-auto max-w-3xl space-y-5 px-4 py-5">
+        <BandeauAppelsServeur restaurantId={espace?.restaurant?.id} channelSuffix="serveur" />
+
         {!enLigne || enAttente > 0 ? (
           <div
             className={cn(

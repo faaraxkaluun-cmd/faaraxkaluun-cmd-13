@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Camera, ExternalLink, Plus, Store } from "lucide-react";
+import { Camera, Clock, ExternalLink, Plus, Store } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -10,8 +10,9 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 import { useEspace } from "@/lib/use-espace";
-import type { Categorie } from "@/lib/menu";
+import { estRestaurantOuvert, JOURS_SEMAINE, type Categorie } from "@/lib/menu";
 import { GestionOffres } from "@/components/admin/GestionOffres";
 
 type Infos = {
@@ -21,6 +22,10 @@ type Infos = {
   logo_url: string;
   photo_url: string;
   horaires: string;
+  horaires_auto: boolean;
+  heure_ouverture: string;
+  heure_fermeture: string;
+  jours_fermes: number[];
   adresse: string;
   telephone: string;
   livraison_active: boolean;
@@ -70,7 +75,7 @@ export function GestionBoutique() {
         supabase
           .from("restaurants")
           .select(
-            "nom, slug, description, logo_url, photo_url, horaires, adresse, telephone, livraison_active, frais_livraison_fdj, boutique_active, statut_abonnement",
+            "nom, slug, description, logo_url, photo_url, horaires, horaires_auto, heure_ouverture, heure_fermeture, jours_fermes, adresse, telephone, livraison_active, frais_livraison_fdj, boutique_active, statut_abonnement",
           )
           .eq("id", restoId)
           .single(),
@@ -84,6 +89,10 @@ export function GestionBoutique() {
           logo_url: r.logo_url ?? "",
           photo_url: r.photo_url ?? "",
           horaires: r.horaires ?? "",
+          horaires_auto: r.horaires_auto ?? false,
+          heure_ouverture: (r.heure_ouverture ?? "11:00").slice(0, 5),
+          heure_fermeture: (r.heure_fermeture ?? "23:00").slice(0, 5),
+          jours_fermes: Array.isArray(r.jours_fermes) ? r.jours_fermes : [],
           adresse: r.adresse ?? "",
           telephone: r.telephone ?? "",
           livraison_active: r.livraison_active,
@@ -151,6 +160,10 @@ export function GestionBoutique() {
         logo_url: infos.logo_url.trim() || null,
         photo_url: infos.photo_url.trim() || null,
         horaires: infos.horaires.trim() || null,
+        horaires_auto: infos.horaires_auto,
+        heure_ouverture: infos.heure_ouverture || "11:00",
+        heure_fermeture: infos.heure_fermeture || "23:00",
+        jours_fermes: infos.jours_fermes,
         adresse: infos.adresse.trim() || null,
         telephone: infos.telephone.trim() || null,
         boutique_active: suspendu ? false : infos.boutique_active,
@@ -315,6 +328,93 @@ export function GestionBoutique() {
           />
           Boutique en ligne ouverte aux commandes
         </label>
+
+        <div className="space-y-4 rounded-2xl border bg-secondary/25 p-4 md:col-span-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="flex items-center gap-3 text-sm font-medium">
+              <Switch
+                checked={infos.horaires_auto}
+                onCheckedChange={(v) => maj("horaires_auto", v)}
+              />
+              <span className="flex items-center gap-1.5">
+                <Clock className="size-4 text-primary" />
+                Ouverture / fermeture automatique selon les horaires
+              </span>
+            </label>
+            {infos.horaires_auto ? (
+              <Badge
+                variant={estRestaurantOuvert(infos).ouvert ? "default" : "secondary"}
+                className="rounded-full"
+              >
+                {estRestaurantOuvert(infos).ouvert
+                  ? "Ouvert (heure de Djibouti)"
+                  : "Fermé actuellement"}
+              </Badge>
+            ) : null}
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="heure-ouverture">Heure d'ouverture</Label>
+              <Input
+                id="heure-ouverture"
+                type="time"
+                value={infos.heure_ouverture}
+                disabled={!infos.horaires_auto}
+                onChange={(e) => maj("heure_ouverture", e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="heure-fermeture">Heure de fermeture</Label>
+              <Input
+                id="heure-fermeture"
+                type="time"
+                value={infos.heure_fermeture}
+                disabled={!infos.horaires_auto}
+                onChange={(e) => maj("heure_fermeture", e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label>Jours de fermeture hebdomadaires</Label>
+            <div className="flex flex-wrap gap-2">
+              {JOURS_SEMAINE.map((jour) => {
+                const coche = infos.jours_fermes.includes(jour.valeur);
+                return (
+                  <label
+                    key={jour.valeur}
+                    className={cn(
+                      "inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
+                      !infos.horaires_auto && "cursor-not-allowed opacity-50",
+                      coche
+                        ? "border-destructive bg-destructive/10 text-destructive"
+                        : "bg-background text-foreground hover:bg-accent",
+                    )}
+                  >
+                    <input
+                      type="checkbox"
+                      className="sr-only"
+                      disabled={!infos.horaires_auto}
+                      checked={coche}
+                      onChange={() => {
+                        const suivants = coche
+                          ? infos.jours_fermes.filter((j) => j !== jour.valeur)
+                          : [...infos.jours_fermes, jour.valeur];
+                        maj("jours_fermes", suivants);
+                      }}
+                    />
+                    {jour.nom}
+                  </label>
+                );
+              })}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Fuseau horaire Africa/Djibouti (UTC+3). Gère aussi une fermeture après minuit (ex.
+              18:00 → 02:00).
+            </p>
+          </div>
+        </div>
 
         <label className="flex items-center gap-3 text-sm">
           <Switch

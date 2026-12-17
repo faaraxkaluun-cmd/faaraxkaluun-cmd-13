@@ -8,6 +8,47 @@ export type Database = {
   };
   public: {
     Tables: {
+      appels_serveur: {
+        Row: {
+          created_at: string;
+          id: string;
+          note: string | null;
+          numero_table: number;
+          restaurant_id: string;
+          statut: string;
+          traite_at: string | null;
+          type: string;
+        };
+        Insert: {
+          created_at?: string;
+          id?: string;
+          note?: string | null;
+          numero_table: number;
+          restaurant_id: string;
+          statut?: string;
+          traite_at?: string | null;
+          type: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          note?: string | null;
+          numero_table?: number;
+          restaurant_id?: string;
+          statut?: string;
+          traite_at?: string | null;
+          type?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "appels_serveur_restaurant_id_fkey";
+            columns: ["restaurant_id"];
+            isOneToOne: false;
+            referencedRelation: "restaurants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       categories: {
         Row: {
           created_at: string;
@@ -292,6 +333,7 @@ export type Database = {
           ordre: number;
           prix_fdj: number;
           restaurant_id: string;
+          stock_portions: number | null;
         };
         Insert: {
           categorie_id: string;
@@ -305,6 +347,7 @@ export type Database = {
           ordre?: number;
           prix_fdj?: number;
           restaurant_id: string;
+          stock_portions?: number | null;
         };
         Update: {
           categorie_id?: string;
@@ -318,6 +361,7 @@ export type Database = {
           ordre?: number;
           prix_fdj?: number;
           restaurant_id?: string;
+          stock_portions?: number | null;
         };
         Relationships: [
           {
@@ -384,8 +428,12 @@ export type Database = {
           created_at: string;
           description: string | null;
           frais_livraison_fdj: number;
+          heure_fermeture: string | null;
+          heure_ouverture: string | null;
           horaires: string | null;
+          horaires_auto: boolean;
           id: string;
+          jours_fermes: number[];
           livraison_active: boolean;
           logo_url: string | null;
           nom: string;
@@ -401,8 +449,12 @@ export type Database = {
           created_at?: string;
           description?: string | null;
           frais_livraison_fdj?: number;
+          heure_fermeture?: string | null;
+          heure_ouverture?: string | null;
           horaires?: string | null;
+          horaires_auto?: boolean;
           id?: string;
+          jours_fermes?: number[];
           livraison_active?: boolean;
           logo_url?: string | null;
           nom: string;
@@ -418,8 +470,12 @@ export type Database = {
           created_at?: string;
           description?: string | null;
           frais_livraison_fdj?: number;
+          heure_fermeture?: string | null;
+          heure_ouverture?: string | null;
           horaires?: string | null;
+          horaires_auto?: boolean;
           id?: string;
+          jours_fermes?: number[];
           livraison_active?: boolean;
           logo_url?: string | null;
           nom?: string;

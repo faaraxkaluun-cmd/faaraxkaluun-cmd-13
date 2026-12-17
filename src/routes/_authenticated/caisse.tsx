@@ -6,6 +6,7 @@ import { Banknote, Printer, Smartphone, Wallet } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { TicketImpression } from "@/components/TicketImpression";
+import { BandeauAppelsServeur } from "@/components/BandeauAppelsServeur";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -184,6 +185,7 @@ function Caisse() {
           Commandes en attente de paiement, mises à jour en direct.
         </p>
       </div>
+      <BandeauAppelsServeur restaurantId={restoId} channelSuffix="caisse" />
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-2xl border bg-card p-4">
           <p className="text-xs text-muted-foreground">À encaisser</p>
