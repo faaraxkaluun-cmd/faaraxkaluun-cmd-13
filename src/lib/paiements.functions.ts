@@ -5,14 +5,15 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const schema = z.object({
   commandeId: z.string().uuid("Identifiant de commande invalide."),
-  mode: z.enum(["dmoney", "waafi"]),
+  mode: z.enum(["dmoney", "waafi", "cacpay", "sabapay", "eab", "bcipay"]),
   decision: z.enum(["paye", "echoue"]),
   reference: z.string().trim().max(80).nullable().optional(),
   telephone: z.string().trim().max(30).nullable().optional(),
 });
 
 /**
- * Validation sécurisée côté serveur (service_role) des paiements mobiles (D-Money et Waafi).
+ * Validation sécurisée côté serveur (service_role) des paiements mobiles et bancaires
+ * (D-Money, Waafi, CAC Pay, SabaPay, EAB, BCI Pay).
  * Vérifie le rôle du caissier/gérant et enregistre un reçu immuable sans simuler d'API opérateur.
  */
 export const validerPaiementMobile = createServerFn({ method: "POST" })

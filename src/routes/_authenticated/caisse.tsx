@@ -6,6 +6,7 @@ import {
   ArrowRightLeft,
   Banknote,
   BarChart3,
+  Landmark,
   Printer,
   Smartphone,
   Split,
@@ -30,6 +31,7 @@ import {
 import {
   formatFdj,
   LIBELLE_PAIEMENT,
+  MODES_PAIEMENT_ORDRE,
   resumeOptionsChoisies,
   type Commande,
   type LigneCommande,
@@ -54,11 +56,12 @@ export const Route = createFileRoute("/_authenticated/caisse")({
   component: Caisse,
 });
 
-const MODES: { v: ModePaiement; icone: typeof Banknote }[] = [
-  { v: "especes", icone: Banknote },
-  { v: "dmoney", icone: Smartphone },
-  { v: "waafi", icone: Wallet },
-];
+function iconePourMode(mode: ModePaiement) {
+  if (mode === "especes") return Banknote;
+  if (mode === "waafi") return Wallet;
+  if (mode === "cacpay" || mode === "eab" || mode === "bcipay") return Landmark;
+  return Smartphone;
+}
 
 function Caisse() {
   const espace = useEspace();
@@ -394,16 +397,19 @@ function Caisse() {
                     </Button>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    {MODES.map((m) => (
-                      <Button
-                        key={m.v}
-                        size="sm"
-                        variant={m.v === c.mode_paiement ? "default" : "outline"}
-                        onClick={() => void encaisser(c, m.v)}
-                      >
-                        <m.icone className="size-4" /> {LIBELLE_PAIEMENT[m.v]}
-                      </Button>
-                    ))}
+                    {MODES_PAIEMENT_ORDRE.map((m) => {
+                      const Icone = iconePourMode(m);
+                      return (
+                        <Button
+                          key={m}
+                          size="sm"
+                          variant={m === c.mode_paiement ? "default" : "outline"}
+                          onClick={() => void encaisser(c, m)}
+                        >
+                          <Icone className="size-4" /> {LIBELLE_PAIEMENT[m]}
+                        </Button>
+                      );
+                    })}
                   </div>
                 </div>
               </div>

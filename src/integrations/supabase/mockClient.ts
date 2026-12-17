@@ -5,7 +5,9 @@ import {
   normaliserOptionsConfig,
   normaliserTelephoneClient,
   supplementOptionsFdj,
+  type ComptesPaiementConfig,
   type GroupeOptionPlat,
+  type ModePaiement,
   type OptionChoisie,
   type TypeRemise,
 } from "@/lib/menu";
@@ -51,7 +53,7 @@ export interface MockCommande {
   numero: number;
   numero_table: number;
   total_fdj: number;
-  mode_paiement: "dmoney" | "waafi" | "especes";
+  mode_paiement: ModePaiement;
   statut_paiement: "en_attente" | "paye" | "echoue";
   statut: "nouvelle" | "en_preparation" | "prete" | "servie" | "annulee";
   note: string | null;
@@ -76,7 +78,7 @@ export interface MockPaiementAddition {
   commande_id: string;
   restaurant_id: string;
   montant_fdj: number;
-  mode_paiement: "dmoney" | "waafi" | "especes";
+  mode_paiement: ModePaiement;
   reference: string | null;
   payeur_label: string | null;
   created_at: string;
@@ -690,6 +692,7 @@ type TableData = {
     fidelite_seuil_commandes: number;
     fidelite_type_remise: TypeRemise;
     fidelite_valeur_remise: number;
+    comptes_paiement: ComptesPaiementConfig;
     created_at: string;
     updated_at: string;
   }>;
@@ -765,6 +768,7 @@ class MockDatabase {
           fidelite_seuil_commandes: 5,
           fidelite_type_remise: "pourcentage",
           fidelite_valeur_remise: 10,
+          comptes_paiement: {},
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         },
@@ -851,6 +855,7 @@ class MockDatabase {
             fidelite_seuil_commandes: r.fidelite_seuil_commandes ?? 5,
             fidelite_type_remise: r.fidelite_type_remise ?? "pourcentage",
             fidelite_valeur_remise: r.fidelite_valeur_remise ?? 10,
+            comptes_paiement: r.comptes_paiement ?? {},
           }));
         }
         if (parsed.users?.length) this.users = parsed.users;
@@ -1228,6 +1233,7 @@ class MockQueryBuilder<
               fidelite_seuil_commandes: 5,
               fidelite_type_remise: "pourcentage",
               fidelite_valeur_remise: 10,
+              comptes_paiement: {},
               updated_at: nowIso,
             }
           : this.tableName === "plats"

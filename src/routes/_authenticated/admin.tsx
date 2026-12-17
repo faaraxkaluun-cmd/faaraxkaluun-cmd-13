@@ -744,8 +744,8 @@ function CarteCommande({
         ) : null}
       </ul>
 
-      {commande.mode_paiement === "dmoney" && commande.reference_paiement ? (
-        <RecuDmoney commande={commande} onMajLocal={onMajLocal} />
+      {commande.mode_paiement !== "especes" && commande.reference_paiement ? (
+        <RecuPaiementMobile commande={commande} onMajLocal={onMajLocal} />
       ) : null}
 
       {commande.note ? (
@@ -859,7 +859,7 @@ function StatCard({
   );
 }
 
-function RecuDmoney({
+function RecuPaiementMobile({
   commande,
   onMajLocal,
 }: {
@@ -870,6 +870,10 @@ function RecuDmoney({
   const [enCours, setEnCours] = useState(false);
   const verifie = commande.statut_paiement === "paye";
 
+  if (commande.mode_paiement === "especes") return null;
+  const modeNumerique = commande.mode_paiement;
+  const libelleMode = LIBELLE_PAIEMENT[modeNumerique];
+
   async function decider(valide: boolean) {
     setEnCours(true);
     try {
@@ -877,7 +881,7 @@ function RecuDmoney({
       const res = await validerMobile({
         data: {
           commandeId: commande.id,
-          mode: "dmoney",
+          mode: modeNumerique,
           decision: statutCible,
           reference: commande.reference_paiement,
           telephone: commande.telephone_paiement,
@@ -888,7 +892,7 @@ function RecuDmoney({
           const { error: e1 } = await supabase.from("paiements").insert({
             commande_id: commande.id,
             restaurant_id: commande.restaurant_id,
-            fournisseur: "dmoney",
+            fournisseur: modeNumerique,
             reference: commande.reference_paiement ?? "",
             telephone: commande.telephone_paiement ?? null,
             montant_fdj: commande.total_fdj,
@@ -898,7 +902,7 @@ function RecuDmoney({
           if (e1) {
             toast.error(
               e1.code === "23505"
-                ? "Ce code D-Money a déjà été utilisé pour une autre commande."
+                ? `Ce code ${libelleMode} a déjà été utilisé pour une autre commande.`
                 : "Impossible d'enregistrer le reçu.",
             );
             return;
@@ -917,7 +921,7 @@ function RecuDmoney({
         statut_paiement: statutCible,
         paiement_verifie_at: res.paiement_verifie_at,
       });
-      toast.success(valide ? "Paiement D-Money confirmé" : "Paiement D-Money refusé");
+      toast.success(valide ? `Paiement ${libelleMode} confirmé` : `Paiement ${libelleMode} refusé`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Mise à jour impossible. Réessayez.");
     } finally {
@@ -928,7 +932,7 @@ function RecuDmoney({
   return (
     <div className="mt-3 rounded-2xl border border-dashed bg-secondary/60 p-3 text-sm">
       <p className="mb-2 text-xs font-bold uppercase tracking-widest text-muted-foreground">
-        Reçu D-Money
+        Reçu {libelleMode}
       </p>
       <dl className="grid grid-cols-2 gap-x-3 gap-y-1">
         <dt className="text-muted-foreground">Code transaction</dt>

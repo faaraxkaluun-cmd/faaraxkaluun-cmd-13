@@ -2,6 +2,7 @@ import {
   formatFdj,
   LIBELLE_PAIEMENT,
   libelleTable,
+  MODES_PAIEMENT_ORDRE,
   type Commande,
   type LigneCommande,
   type ModePaiement,
@@ -20,7 +21,15 @@ const dateHeure = (d: string) =>
 /** Totaux de clôture : chiffre d'affaires et répartition par mode de paiement (commandes payées uniquement). */
 export function resumeCloture(commandes: Commande[]) {
   const payees = commandes.filter((c) => c.statut_paiement === "paye" && c.statut !== "annulee");
-  const parMode: Record<ModePaiement, number> = { especes: 0, dmoney: 0, waafi: 0 };
+  const parMode: Record<ModePaiement, number> = {
+    dmoney: 0,
+    waafi: 0,
+    cacpay: 0,
+    sabapay: 0,
+    eab: 0,
+    bcipay: 0,
+    especes: 0,
+  };
   for (const c of payees) parMode[c.mode_paiement] += c.total_fdj;
   const total = payees.reduce((s, c) => s + c.total_fdj, 0);
   return {
@@ -88,13 +97,19 @@ export function imprimerCloture(r: InfosResto, jour: string, commandes: Commande
         `<tr><td>N° ${c.numero}</td><td>${LIBELLE_PAIEMENT[c.mode_paiement]}</td><td class="r">${formatFdj(c.total_fdj)}</td></tr>`,
     )
     .join("");
+  const lignesModes = MODES_PAIEMENT_ORDRE.filter(
+    (m) => s.parMode[m] > 0 || m === "especes" || m === "dmoney" || m === "waafi",
+  )
+    .map(
+      (m) =>
+        `<tr><td>${esc(LIBELLE_PAIEMENT[m])}</td><td class="r">${formatFdj(s.parMode[m])}</td></tr>`,
+    )
+    .join("");
   const corps = `${entete(r)}
   <div class="c"><b>CLÔTURE DE CAISSE</b></div><div class="c">${new Date(jour + "T12:00").toLocaleDateString("fr-FR", { dateStyle: "full" })}</div>
   <div class="c">Imprimé le ${dateHeure(new Date().toISOString())}</div><hr>
   <table><tr><td>Factures</td><td class="r">${s.nombre}</td></tr>
-  <tr><td>Espèces</td><td class="r">${formatFdj(s.parMode.especes)}</td></tr>
-  <tr><td>D-Money</td><td class="r">${formatFdj(s.parMode.dmoney)}</td></tr>
-  <tr><td>Waafi</td><td class="r">${formatFdj(s.parMode.waafi)}</td></tr>
+  ${lignesModes}
   <tr><td>Panier moyen</td><td class="r">${formatFdj(s.moyenne)}</td></tr></table><hr>
   <table><tr><td class="t">TOTAL</td><td class="r t">${formatFdj(s.total)}</td></tr></table><hr>
   <table>${rows}</table>

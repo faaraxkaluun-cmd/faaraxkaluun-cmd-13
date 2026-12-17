@@ -7,6 +7,7 @@ import {
   Calendar,
   Download,
   FileSpreadsheet,
+  Landmark,
   Printer,
   ShoppingBag,
   Smartphone,
@@ -28,12 +29,20 @@ import {
   LIBELLE_STATUT,
   LIBELLE_STATUT_PAIEMENT,
   libelleTable,
+  MODES_PAIEMENT_ORDRE,
   type Commande,
   type LigneCommande,
   type ModePaiement,
   type PaiementAddition,
 } from "@/lib/menu";
 import { useEspace } from "@/lib/use-espace";
+
+function iconePourMode(mode: ModePaiement) {
+  if (mode === "especes") return Banknote;
+  if (mode === "waafi") return Wallet;
+  if (mode === "cacpay" || mode === "eab" || mode === "bcipay") return Landmark;
+  return Smartphone;
+}
 
 type PeriodeType = "aujourdhui" | "7jours" | "mois" | "mois_dernier" | "personnalise";
 
@@ -234,6 +243,10 @@ export function RapportsFinanciers() {
     const parMode: Record<ModePaiement, { montant: number; nbTransactions: number }> = {
       dmoney: { montant: 0, nbTransactions: 0 },
       waafi: { montant: 0, nbTransactions: 0 },
+      cacpay: { montant: 0, nbTransactions: 0 },
+      sabapay: { montant: 0, nbTransactions: 0 },
+      eab: { montant: 0, nbTransactions: 0 },
+      bcipay: { montant: 0, nbTransactions: 0 },
       especes: { montant: 0, nbTransactions: 0 },
     };
 
@@ -245,20 +258,29 @@ export function RapportsFinanciers() {
         parts.forEach((p) => {
           const m = Math.max(0, p.montant_fdj);
           sommeParts += m;
-          parMode[p.mode_paiement].montant += m;
-          parMode[p.mode_paiement].nbTransactions += 1;
+          const cible = parMode[p.mode_paiement];
+          if (cible) {
+            cible.montant += m;
+            cible.nbTransactions += 1;
+          }
           caEncaisse += m;
         });
         if (c.statut_paiement === "paye" && sommeParts < c.total_fdj) {
           const solde = c.total_fdj - sommeParts;
-          parMode[c.mode_paiement].montant += solde;
-          parMode[c.mode_paiement].nbTransactions += 1;
+          const cible = parMode[c.mode_paiement];
+          if (cible) {
+            cible.montant += solde;
+            cible.nbTransactions += 1;
+          }
           caEncaisse += solde;
         }
       } else if (c.statut_paiement === "paye") {
         const m = Math.max(0, c.total_fdj);
-        parMode[c.mode_paiement].montant += m;
-        parMode[c.mode_paiement].nbTransactions += 1;
+        const cible = parMode[c.mode_paiement];
+        if (cible) {
+          cible.montant += m;
+          cible.nbTransactions += 1;
+        }
         caEncaisse += m;
       }
     });
@@ -317,7 +339,7 @@ export function RapportsFinanciers() {
     lignesCsv.push("");
 
     ajout("RÉPARTITION PAR MODE DE PAIEMENT", "Montant encaissé (FDJ)", "Transactions", "Part (%)");
-    (["dmoney", "waafi", "especes"] as ModePaiement[]).forEach((m) => {
+    MODES_PAIEMENT_ORDRE.forEach((m) => {
       const info = stats.parMode[m];
       const pct = stats.caEncaisse > 0 ? Math.round((info.montant / stats.caEncaisse) * 100) : 0;
       ajout(LIBELLE_PAIEMENT[m], info.montant, info.nbTransactions, `${pct}%`);
@@ -500,13 +522,8 @@ export function RapportsFinanciers() {
                 d'addition.
               </p>
               <div className="space-y-3">
-                {(
-                  [
-                    ["dmoney", Smartphone],
-                    ["waafi", Wallet],
-                    ["especes", Banknote],
-                  ] as const
-                ).map(([mode, Icone]) => {
+                {MODES_PAIEMENT_ORDRE.map((mode) => {
+                  const Icone = iconePourMode(mode);
                   const info = stats.parMode[mode];
                   const pct =
                     stats.caEncaisse > 0 ? Math.round((info.montant / stats.caEncaisse) * 100) : 0;
@@ -644,7 +661,7 @@ export function RapportsFinanciers() {
                       </tr>
                     </thead>
                     <tbody>
-                      {(["dmoney", "waafi", "especes"] as ModePaiement[]).map((m) => (
+                      {MODES_PAIEMENT_ORDRE.map((m) => (
                         <tr key={m} className="border-b border-neutral-100">
                           <td className="py-1.5 font-semibold">{LIBELLE_PAIEMENT[m]}</td>
                           <td className="py-1.5 text-right tabular-nums">

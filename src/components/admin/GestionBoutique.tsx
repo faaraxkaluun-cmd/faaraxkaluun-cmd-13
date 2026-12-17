@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Camera, Clock, ExternalLink, Plus, Store } from "lucide-react";
+import { Camera, Clock, CreditCard, ExternalLink, Plus, Store } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
+import type { Json } from "@/integrations/supabase/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,7 +13,18 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { useEspace } from "@/lib/use-espace";
-import { estRestaurantOuvert, JOURS_SEMAINE, type Categorie } from "@/lib/menu";
+import {
+  estModePaiementNumerique,
+  estRestaurantOuvert,
+  JOURS_SEMAINE,
+  LIBELLE_PAIEMENT,
+  MODES_PAIEMENT_ORDRE,
+  normaliserComptesPaiement,
+  SOUS_TITRE_PAIEMENT,
+  type Categorie,
+  type ComptePaiementNormalise,
+  type ModePaiement,
+} from "@/lib/menu";
 import { GestionOffres } from "@/components/admin/GestionOffres";
 
 type Infos = {
@@ -32,6 +44,7 @@ type Infos = {
   frais_livraison_fdj: number;
   boutique_active: boolean;
   statut_abonnement: string;
+  comptes_paiement: Record<ModePaiement, ComptePaiementNormalise>;
 };
 
 async function compresserImageBoutique(fichier: File, maxLargeur: number): Promise<Blob> {
@@ -75,7 +88,7 @@ export function GestionBoutique() {
         supabase
           .from("restaurants")
           .select(
-            "nom, slug, description, logo_url, photo_url, horaires, horaires_auto, heure_ouverture, heure_fermeture, jours_fermes, adresse, telephone, livraison_active, frais_livraison_fdj, boutique_active, statut_abonnement",
+            "nom, slug, description, logo_url, photo_url, horaires, horaires_auto, heure_ouverture, heure_fermeture, jours_fermes, adresse, telephone, livraison_active, frais_livraison_fdj, boutique_active, statut_abonnement, comptes_paiement",
           )
           .eq("id", restoId)
           .single(),
@@ -99,6 +112,7 @@ export function GestionBoutique() {
           frais_livraison_fdj: r.frais_livraison_fdj,
           boutique_active: r.boutique_active,
           statut_abonnement: r.statut_abonnement,
+          comptes_paiement: normaliserComptesPaiement(r.comptes_paiement, r.telephone),
         });
       setCategories((c as Categorie[]) ?? []);
     })();
@@ -148,9 +162,43 @@ export function GestionBoutique() {
     }
   }
 
+  const majComptePaiement = (mode: ModePaiement, patch: Partial<ComptePaiementNormalise>) =>
+    setInfos((prev) =>
+      prev
+        ? {
+            ...prev,
+            comptes_paiement: {
+              ...prev.comptes_paiement,
+              [mode]: {
+                ...prev.comptes_paiement[mode],
+                ...patch,
+              },
+            },
+          }
+        : prev,
+    );
+
   async function enregistrer(e: React.FormEvent) {
     e.preventDefault();
     if (!infos || !restoId) return;
+    const auMoinsUnMode = MODES_PAIEMENT_ORDRE.some((m) => infos.comptes_paiement[m].actif);
+    if (!auMoinsUnMode) {
+      toast.error("Activez au moins un moyen de paiement.");
+      return;
+    }
+    const comptesPropres: Record<string, { actif: boolean; numero?: string; titulaire?: string }> =
+      {};
+    for (const m of MODES_PAIEMENT_ORDRE) {
+      const cfg = infos.comptes_paiement[m];
+      comptesPropres[m] =
+        m === "especes"
+          ? { actif: cfg.actif }
+          : {
+              actif: cfg.actif,
+              numero: cfg.numero.trim(),
+              titulaire: cfg.titulaire.trim(),
+            };
+    }
     setEnvoi(true);
     const { error } = await supabase
       .from("restaurants")
@@ -169,6 +217,7 @@ export function GestionBoutique() {
         boutique_active: suspendu ? false : infos.boutique_active,
         livraison_active: infos.livraison_active,
         frais_livraison_fdj: Math.max(0, Math.round(infos.frais_livraison_fdj)),
+        comptes_paiement: comptesPropres as unknown as Json,
       })
       .eq("id", restoId);
     setEnvoi(false);
@@ -433,6 +482,84 @@ export function GestionBoutique() {
             disabled={!infos.livraison_active}
           />
         </div>
+
+        <div className="space-y-4 rounded-2xl border bg-secondary/25 p-4 md:col-span-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="flex items-center gap-2 text-sm font-semibold">
+                <CreditCard className="size-4 text-primary" />
+                Moyens de paiement acceptés
+              </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Activez vos paiements mobiles et bancaires djiboutiens et renseignez le numéro ou
+                compte marchand affiché aux clients.
+              </p>
+            </div>
+            <Badge variant="outline" className="rounded-full text-xs">
+              {MODES_PAIEMENT_ORDRE.filter((m) => infos.comptes_paiement[m].actif).length} actif(s)
+            </Badge>
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-2">
+            {MODES_PAIEMENT_ORDRE.map((mode) => {
+              const cfg = infos.comptes_paiement[mode];
+              const estNumerique = estModePaiementNumerique(mode);
+              const estBanque = mode === "cacpay" || mode === "eab" || mode === "bcipay";
+              return (
+                <div
+                  key={mode}
+                  className={cn(
+                    "space-y-3 rounded-2xl border bg-card p-3.5 transition-colors",
+                    cfg.actif ? "border-primary/40" : "opacity-75",
+                    mode === "especes" && "md:col-span-2",
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold">{LIBELLE_PAIEMENT[mode]}</p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {SOUS_TITRE_PAIEMENT[mode]}
+                      </p>
+                    </div>
+                    <Switch
+                      checked={cfg.actif}
+                      onCheckedChange={(v) => majComptePaiement(mode, { actif: v })}
+                      aria-label={`Activer ${LIBELLE_PAIEMENT[mode]}`}
+                    />
+                  </div>
+
+                  {estNumerique && cfg.actif ? (
+                    <div className="grid gap-2.5 border-t pt-2.5 sm:grid-cols-2">
+                      <div className="space-y-1">
+                        <Label htmlFor={`compte-numero-${mode}`} className="text-xs">
+                          {estBanque ? "Compte / N° marchand" : "Numéro marchand"}
+                        </Label>
+                        <Input
+                          id={`compte-numero-${mode}`}
+                          value={cfg.numero}
+                          onChange={(e) => majComptePaiement(mode, { numero: e.target.value })}
+                          placeholder={estBanque ? "Ex. RIB / Compte 0012345" : "Ex. 77 12 34 56"}
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor={`compte-titulaire-${mode}`} className="text-xs">
+                          Titulaire du compte
+                        </Label>
+                        <Input
+                          id={`compte-titulaire-${mode}`}
+                          value={cfg.titulaire}
+                          onChange={(e) => majComptePaiement(mode, { titulaire: e.target.value })}
+                          placeholder={`Ex. ${infos.nom || "Nom du titulaire"}`}
+                        />
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
         <Button type="submit" disabled={envoi || uploadEnCours !== null} className="md:col-span-2">
           {envoi ? "Enregistrement…" : "Enregistrer la boutique"}
         </Button>

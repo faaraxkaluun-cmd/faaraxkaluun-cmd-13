@@ -10,6 +10,7 @@ import {
   Banknote,
   Smartphone,
   Wallet,
+  Landmark,
   CheckCircle2,
   ChefHat,
   Copy,
@@ -50,17 +51,21 @@ import { cn } from "@/lib/utils";
 import {
   calculerRemiseFdj,
   cleOptionsChoisies,
+  estModePaiementNumerique,
   estRestaurantOuvert,
   formatFdj,
   genererJetonSuivi,
   LIBELLE_PAIEMENT,
   LIBELLE_STATUT_PAIEMENT,
+  modesPaiementActifs,
   normaliserOptionsConfig,
   normaliserTelephoneClient,
   resumeOptionsChoisies,
+  SOUS_TITRE_PAIEMENT,
   supplementOptionsFdj,
   type Categorie,
   type Commande,
+  type ComptesPaiementConfig,
   type EtatFideliteClient,
   type GroupeOptionPlat,
   type LigneCommande,
@@ -144,7 +149,7 @@ export const Route = createFileRoute("/r/$slug/")({
       {
         name: "description",
         content:
-          "Consultez la carte du restaurant, choisissez votre table, commandez et payez en D-Money, Waafi ou espèces. Prix en FDJ.",
+          "Consultez la carte du restaurant, choisissez votre table, commandez et payez en D-Money, Waafi, CAC Pay, SabaPay, EAB, BCI Pay ou espèces. Prix en FDJ.",
       },
       { property: "og:title", content: "Menu QR & commande à table — Speedy Menu Pro" },
       {
@@ -157,15 +162,12 @@ export const Route = createFileRoute("/r/$slug/")({
   component: VueClient,
 });
 
-const MODES: { valeur: ModePaiement; icone: typeof Banknote; sousTitre: string }[] = [
-  {
-    valeur: "dmoney",
-    icone: Smartphone,
-    sousTitre: "Code de transaction vérifié par le restaurant",
-  },
-  { valeur: "waafi", icone: Wallet, sousTitre: "Portefeuille Waafi" },
-  { valeur: "especes", icone: Banknote, sousTitre: "À régler au serveur" },
-];
+function iconePourMode(mode: ModePaiement) {
+  if (mode === "especes") return Banknote;
+  if (mode === "waafi") return Wallet;
+  if (mode === "cacpay" || mode === "eab" || mode === "bcipay") return Landmark;
+  return Smartphone;
+}
 
 type LignePanier = {
   cle: string;
@@ -196,6 +198,7 @@ function VueClient() {
         fidelite_seuil_commandes?: number;
         fidelite_type_remise?: string;
         fidelite_valeur_remise?: number;
+        comptes_paiement?: ComptesPaiementConfig | null;
       }
     | null
     | undefined
@@ -209,8 +212,8 @@ function VueClient() {
   const [panierOuvert, setPanierOuvert] = useState(false);
   const [mode, setMode] = useState<ModePaiement>("dmoney");
   const [note, setNote] = useState("");
-  const [refDmoney, setRefDmoney] = useState("");
-  const [telDmoney, setTelDmoney] = useState("");
+  const [refPaiement, setRefPaiement] = useState("");
+  const [telPaiement, setTelPaiement] = useState("");
   const [codePromoSaisi, setCodePromoSaisi] = useState("");
   const [promoApplique, setPromoApplique] = useState<ResultatValidationPromo | null>(null);
   const [validationPromoEnCours, setValidationPromoEnCours] = useState(false);
@@ -339,12 +342,12 @@ function VueClient() {
       const { data: r } = await supabase
         .from("restaurants")
         .select(
-          "id, nom, adresse, telephone, logo_url, statut_abonnement, boutique_active, horaires, horaires_auto, heure_ouverture, heure_fermeture, jours_fermes, fidelite_active, fidelite_seuil_commandes, fidelite_type_remise, fidelite_valeur_remise",
+          "id, nom, adresse, telephone, logo_url, statut_abonnement, boutique_active, horaires, horaires_auto, heure_ouverture, heure_fermeture, jours_fermes, fidelite_active, fidelite_seuil_commandes, fidelite_type_remise, fidelite_valeur_remise, comptes_paiement",
         )
         .eq("slug", slug)
         .maybeSingle();
       if (!actif) return;
-      setResto(r ?? null);
+      setResto((r as typeof resto) ?? null);
       if (!r) {
         setChargement(false);
         return;
@@ -406,6 +409,22 @@ function VueClient() {
   );
 
   const totalFinal = useMemo(() => Math.max(0, total - remiseFdj), [total, remiseFdj]);
+
+  const modesActifs = useMemo(
+    () => modesPaiementActifs(resto?.comptes_paiement, resto?.telephone),
+    [resto?.comptes_paiement, resto?.telephone],
+  );
+
+  useEffect(() => {
+    if (!modesActifs.some((m) => m.mode === mode)) {
+      setMode(modesActifs[0]?.mode ?? "especes");
+    }
+  }, [modesActifs, mode]);
+
+  const compteActif = useMemo(
+    () => modesActifs.find((m) => m.mode === mode) ?? null,
+    [modesActifs, mode],
+  );
 
   const etatOuverture = useMemo(
     () => (resto ? estRestaurantOuvert(resto, maintenant) : null),
@@ -539,11 +558,11 @@ function VueClient() {
     });
   }
 
-  async function copierTelephoneRestaurant() {
-    if (!resto?.telephone) return;
+  async function copierCompteRestaurant(numero: string) {
+    if (!numero) return;
     try {
-      await navigator.clipboard.writeText(resto.telephone);
-      toast.success("Numéro du restaurant copié !");
+      await navigator.clipboard.writeText(numero);
+      toast.success("Numéro / compte copié !");
     } catch {
       toast.error("Impossible de copier le numéro.");
     }
@@ -636,10 +655,13 @@ function VueClient() {
       return;
     }
     if (panier.length === 0) return;
-    const ref = refDmoney.trim().toUpperCase();
-    const tel = telDmoney.replace(/\s+/g, "");
-    if (mode === "dmoney" && (ref.length < 4 || !/^\+?\d{8,12}$/.test(tel))) {
-      toast.error("Indiquez le code de transaction D-Money et votre numéro de téléphone.");
+    const ref = refPaiement.trim().toUpperCase();
+    const tel = telPaiement.replace(/\s+/g, "");
+    const estNumerique = estModePaiementNumerique(mode);
+    if (estNumerique && (ref.length < 4 || !/^\+?\d{8,12}$/.test(tel))) {
+      toast.error(
+        `Indiquez le code de transaction ${LIBELLE_PAIEMENT[mode]} et votre numéro de téléphone.`,
+      );
       return;
     }
     const restaurantId = resto?.id ?? "";
@@ -690,8 +712,8 @@ function VueClient() {
         total_fdj: totalCommande,
         mode_paiement: mode,
         statut_paiement: "en_attente",
-        reference_paiement: mode === "dmoney" ? ref : null,
-        telephone_paiement: mode === "dmoney" ? tel : null,
+        reference_paiement: estNumerique ? ref : null,
+        telephone_paiement: estNumerique ? tel : null,
         telephone_client: telClientNorm.length >= 6 ? telClientNorm : null,
         code_promo_utilise: codePromoFinal,
         remise_fdj: remiseTotale,
@@ -734,7 +756,7 @@ function VueClient() {
       const commandeComplete: Commande = {
         ...commande,
         note: notePropre,
-        reference_paiement: mode === "dmoney" ? ref : null,
+        reference_paiement: estNumerique ? ref : null,
         telephone_client:
           telClientNorm.length >= 6 ? telClientNorm : (commande.telephone_client ?? null),
         code_promo_utilise: codePromoFinal ?? commande.code_promo_utilise ?? null,
@@ -770,8 +792,8 @@ function VueClient() {
 
       setPanier([]);
       setNote("");
-      setRefDmoney("");
-      setTelDmoney("");
+      setRefPaiement("");
+      setTelPaiement("");
       setCodePromoSaisi("");
       setPromoApplique(null);
       setUtiliserFidelite(false);
@@ -857,7 +879,7 @@ function VueClient() {
           </div>
           <p className="mt-2 max-w-md text-sm text-sidebar-foreground/75">
             {resto?.adresse ? `${resto.adresse} — ` : ""}Commandez depuis votre table, payez en
-            D-Money, Waafi ou espèces.
+            mobile, bancaire ou espèces.
           </p>
           {ferme ? (
             <div className="mt-4 flex items-start gap-3 rounded-2xl border border-destructive/40 bg-destructive px-4 py-3 text-destructive-foreground">
@@ -1247,56 +1269,71 @@ function VueClient() {
             <div>
               <h3 className="mb-2 text-sm font-bold">Mode de paiement</h3>
               <div className="grid gap-2">
-                {MODES.map(({ valeur, icone: Icone, sousTitre }) => (
-                  <button
-                    key={valeur}
-                    type="button"
-                    onClick={() => setMode(valeur)}
-                    className={cn(
-                      "flex items-center gap-3 rounded-2xl border p-3 text-left transition-colors",
-                      mode === valeur
-                        ? "border-primary bg-primary/5"
-                        : "bg-card hover:bg-secondary",
-                    )}
-                  >
-                    <span
+                {modesActifs.map(({ mode: valeur }) => {
+                  const Icone = iconePourMode(valeur);
+                  return (
+                    <button
+                      key={valeur}
+                      type="button"
+                      onClick={() => setMode(valeur)}
                       className={cn(
-                        "grid size-9 place-items-center rounded-xl",
+                        "flex items-center gap-3 rounded-2xl border p-3 text-left transition-colors",
                         mode === valeur
-                          ? "bg-primary text-primary-foreground"
-                          : "bg-secondary text-secondary-foreground",
+                          ? "border-primary bg-primary/5"
+                          : "bg-card hover:bg-secondary",
                       )}
                     >
-                      <Icone className="size-4" />
-                    </span>
-                    <span className="flex-1">
-                      <span className="block text-sm font-semibold">
-                        {LIBELLE_PAIEMENT[valeur]}
+                      <span
+                        className={cn(
+                          "grid size-9 place-items-center rounded-xl",
+                          mode === valeur
+                            ? "bg-primary text-primary-foreground"
+                            : "bg-secondary text-secondary-foreground",
+                        )}
+                      >
+                        <Icone className="size-4" />
                       </span>
-                      <span className="block text-xs text-muted-foreground">{sousTitre}</span>
-                    </span>
-                    {mode === valeur ? <CheckCircle2 className="size-5 text-primary" /> : null}
-                  </button>
-                ))}
+                      <span className="flex-1">
+                        <span className="block text-sm font-semibold">
+                          {LIBELLE_PAIEMENT[valeur]}
+                        </span>
+                        <span className="block text-xs text-muted-foreground">
+                          {SOUS_TITRE_PAIEMENT[valeur]}
+                        </span>
+                      </span>
+                      {mode === valeur ? <CheckCircle2 className="size-5 text-primary" /> : null}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-            {mode === "dmoney" || mode === "waafi" ? (
+            {estModePaiementNumerique(mode) ? (
               <div className="space-y-3 rounded-2xl border border-primary/40 bg-primary/5 p-3">
-                <p className="text-sm font-semibold">
-                  {mode === "dmoney" ? "Payer avec D-Money" : "Payer avec Waafi"}
-                </p>
-                {resto?.telephone ? (
+                <p className="text-sm font-semibold">Payer avec {LIBELLE_PAIEMENT[mode]}</p>
+                {compteActif?.numero ? (
                   <div className="flex items-center justify-between gap-2 rounded-xl border bg-background px-3 py-2">
                     <div className="min-w-0">
-                      <p className="text-xs text-muted-foreground">Numéro du restaurant</p>
-                      <p className="truncate font-mono text-sm font-bold">{resto.telephone}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {mode === "cacpay" || mode === "eab" || mode === "bcipay"
+                          ? "Compte / N° marchand du restaurant"
+                          : "Numéro du restaurant"}
+                      </p>
+                      <p className="truncate font-mono text-sm font-bold">{compteActif.numero}</p>
+                      {compteActif.titulaire ? (
+                        <p className="truncate text-xs text-muted-foreground">
+                          Titulaire :{" "}
+                          <span className="font-medium text-foreground">
+                            {compteActif.titulaire}
+                          </span>
+                        </p>
+                      ) : null}
                     </div>
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
-                      onClick={() => void copierTelephoneRestaurant()}
+                      onClick={() => void copierCompteRestaurant(compteActif.numero)}
                     >
                       <Copy className="size-3.5" />
                       Copier
@@ -1304,34 +1341,25 @@ function VueClient() {
                   </div>
                 ) : (
                   <p className="text-xs text-muted-foreground">
-                    Numéro du restaurant non renseigné — demandez-le au serveur.
+                    Numéro / compte du restaurant non renseigné — demandez-le au serveur.
                   </p>
                 )}
-                {mode === "dmoney" ? (
-                  <>
-                    <p className="text-xs text-muted-foreground">
-                      Envoyez {formatFdj(totalFinal)} au restaurant depuis l'application D-Money,
-                      puis saisissez le code de transaction reçu par SMS. Le restaurant vérifiera le
-                      reçu.
-                    </p>
-                    <Input
-                      value={telDmoney}
-                      onChange={(e) => setTelDmoney(e.target.value)}
-                      placeholder="Votre numéro D-Money (ex. 77 12 34 56)"
-                      inputMode="tel"
-                    />
-                    <Input
-                      value={refDmoney}
-                      onChange={(e) => setRefDmoney(e.target.value)}
-                      placeholder="Code de transaction (ex. DM8F3K2Q)"
-                      className="uppercase"
-                    />
-                  </>
-                ) : (
-                  <p className="text-xs text-muted-foreground">
-                    Envoyez {formatFdj(totalFinal)} sur ce numéro depuis votre portefeuille Waafi.
-                  </p>
-                )}
+                <p className="text-xs text-muted-foreground">
+                  Envoyez {formatFdj(totalFinal)} via {LIBELLE_PAIEMENT[mode]} au compte ci-dessus,
+                  puis saisissez votre numéro de téléphone et le code / référence de transaction.
+                </p>
+                <Input
+                  value={telPaiement}
+                  onChange={(e) => setTelPaiement(e.target.value)}
+                  placeholder={`Votre numéro de téléphone (ex. 77 12 34 56)`}
+                  inputMode="tel"
+                />
+                <Input
+                  value={refPaiement}
+                  onChange={(e) => setRefPaiement(e.target.value)}
+                  placeholder="Code / référence de transaction"
+                  className="uppercase"
+                />
               </div>
             ) : null}
 

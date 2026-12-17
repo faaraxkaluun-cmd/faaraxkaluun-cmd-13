@@ -187,8 +187,8 @@ function CarteImprimable() {
             )}
 
             <footer className="mt-6 border-t border-primary/30 pt-4 text-center text-xs text-muted-foreground">
-              ✦ Scannez le QR code sur votre table pour commander et payer en D-Money, Waafi ou
-              espèces ✦
+              ✦ Scannez le QR code sur votre table pour commander et payer en D-Money, Waafi, CAC
+              Pay, SabaPay, EAB, BCI Pay ou espèces ✦
             </footer>
           </div>
         </article>

@@ -54,9 +54,43 @@ export type AppelServeur = {
   traite_at: string | null;
 };
 
-export type ModePaiement = "dmoney" | "waafi" | "especes";
+export type ModePaiement = "dmoney" | "waafi" | "cacpay" | "sabapay" | "eab" | "bcipay" | "especes";
+export type ModePaiementNumerique = Exclude<ModePaiement, "especes">;
 export type StatutPaiement = "en_attente" | "paye" | "echoue";
 export type StatutCommande = "nouvelle" | "en_preparation" | "prete" | "servie" | "annulee";
+
+export const MODES_PAIEMENT_ORDRE: ModePaiement[] = [
+  "dmoney",
+  "waafi",
+  "cacpay",
+  "sabapay",
+  "eab",
+  "bcipay",
+  "especes",
+];
+
+export const MODES_PAIEMENT_NUMERIQUES: ModePaiementNumerique[] = [
+  "dmoney",
+  "waafi",
+  "cacpay",
+  "sabapay",
+  "eab",
+  "bcipay",
+];
+
+export type ComptePaiementConfig = {
+  actif: boolean;
+  numero?: string;
+  titulaire?: string;
+};
+
+export type ComptesPaiementConfig = Partial<Record<ModePaiement, ComptePaiementConfig>>;
+
+export type ComptePaiementNormalise = {
+  actif: boolean;
+  numero: string;
+  titulaire: string;
+};
 
 export type Commande = {
   id: string;
@@ -163,6 +197,7 @@ export type Restaurant = {
   telephone: string | null;
   adresse: string | null;
   statut_abonnement: string;
+  comptes_paiement?: ComptesPaiementConfig | null;
   fidelite_active?: boolean;
   fidelite_seuil_commandes?: number;
   fidelite_type_remise?: TypeRemise;
@@ -250,8 +285,99 @@ export function resumeOptionsChoisies(options: OptionChoisie[] | null | undefine
 export const LIBELLE_PAIEMENT: Record<ModePaiement, string> = {
   dmoney: "D-Money",
   waafi: "Waafi",
+  cacpay: "CAC Pay",
+  sabapay: "SabaPay",
+  eab: "EAB",
+  bcipay: "BCI Pay",
   especes: "Espèces",
 };
+
+export const SOUS_TITRE_PAIEMENT: Record<ModePaiement, string> = {
+  dmoney: "Code de transaction vérifié par le restaurant",
+  waafi: "Portefeuille mobile Waafi",
+  cacpay: "Paiement mobile & compte CAC Bank",
+  sabapay: "Portefeuille mobile SabaPay",
+  eab: "Virement / paiement East Africa Bank",
+  bcipay: "Paiement bancaire BCI Pay",
+  especes: "À régler au serveur / à la caisse",
+};
+
+export function estModePaiementNumerique(mode: ModePaiement): mode is ModePaiementNumerique {
+  return mode !== "especes";
+}
+
+/**
+ * Normalise la configuration `comptes_paiement` d'un restaurant.
+ * Rétrocompatibilité : si `comptes_paiement` est vide `{}`, active par défaut
+ * `dmoney`, `waafi` et `especes` avec `telephoneFallback` pour D-Money et Waafi.
+ */
+export function normaliserComptesPaiement(
+  brut: unknown,
+  telephoneFallback?: string | null,
+): Record<ModePaiement, ComptePaiementNormalise> {
+  const telDefaut = typeof telephoneFallback === "string" ? telephoneFallback.trim() : "";
+  const obj =
+    brut && typeof brut === "object" && !Array.isArray(brut)
+      ? (brut as Record<string, unknown>)
+      : null;
+
+  const aDesCles =
+    obj !== null &&
+    MODES_PAIEMENT_ORDRE.some((m) => {
+      const v = obj[m];
+      return v !== undefined && v !== null && typeof v === "object";
+    });
+
+  if (!aDesCles) {
+    return {
+      dmoney: { actif: true, numero: telDefaut, titulaire: "" },
+      waafi: { actif: true, numero: telDefaut, titulaire: "" },
+      cacpay: { actif: false, numero: "", titulaire: "" },
+      sabapay: { actif: false, numero: "", titulaire: "" },
+      eab: { actif: false, numero: "", titulaire: "" },
+      bcipay: { actif: false, numero: "", titulaire: "" },
+      especes: { actif: true, numero: "", titulaire: "" },
+    };
+  }
+
+  const resultat = {} as Record<ModePaiement, ComptePaiementNormalise>;
+  for (const mode of MODES_PAIEMENT_ORDRE) {
+    const entree = obj[mode];
+    if (entree && typeof entree === "object" && !Array.isArray(entree)) {
+      const rec = entree as Record<string, unknown>;
+      resultat[mode] = {
+        actif: Boolean(rec["actif"]),
+        numero: typeof rec["numero"] === "string" ? rec["numero"].trim() : "",
+        titulaire: typeof rec["titulaire"] === "string" ? rec["titulaire"].trim() : "",
+      };
+    } else {
+      resultat[mode] = { actif: false, numero: "", titulaire: "" };
+    }
+  }
+  return resultat;
+}
+
+/** Retourne la liste ordonnée des moyens de paiement activés pour le restaurant côté client. */
+export function modesPaiementActifs(
+  brut: unknown,
+  telephoneFallback?: string | null,
+): Array<{ mode: ModePaiement; numero: string; titulaire: string }> {
+  const norm = normaliserComptesPaiement(brut, telephoneFallback);
+  const telDefaut = typeof telephoneFallback === "string" ? telephoneFallback.trim() : "";
+  const actifs = MODES_PAIEMENT_ORDRE.filter((m) => norm[m].actif).map((mode) => {
+    const cfg = norm[mode];
+    const numero =
+      mode === "especes"
+        ? ""
+        : cfg.numero || (mode === "dmoney" || mode === "waafi" ? telDefaut : "");
+    return {
+      mode,
+      numero,
+      titulaire: cfg.titulaire,
+    };
+  });
+  return actifs.length > 0 ? actifs : [{ mode: "especes", numero: "", titulaire: "" }];
+}
 
 export const LIBELLE_STATUT_PAIEMENT: Record<StatutPaiement, string> = {
   en_attente: "Paiement en attente",

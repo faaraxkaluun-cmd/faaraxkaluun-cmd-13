@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import {
   Banknote,
   CheckCircle2,
+  Landmark,
   ListChecks,
   Minus,
   PencilLine,
@@ -31,6 +32,7 @@ import {
   heureCourte,
   LIBELLE_PAIEMENT,
   libelleTable,
+  MODES_PAIEMENT_ORDRE,
   type Commande,
   type LigneCommande,
   type ModePaiement,
@@ -47,11 +49,12 @@ type ModalDiviserAdditionProps = {
   onCommandeMaj: (commandeMaj: Commande) => void;
 };
 
-const MODES_PAIEMENT: { v: ModePaiement; icone: typeof Banknote }[] = [
-  { v: "especes", icone: Banknote },
-  { v: "dmoney", icone: Smartphone },
-  { v: "waafi", icone: Wallet },
-];
+function iconeMode(mode: ModePaiement) {
+  if (mode === "especes") return Banknote;
+  if (mode === "waafi") return Wallet;
+  if (mode === "cacpay" || mode === "eab" || mode === "bcipay") return Landmark;
+  return Smartphone;
+}
 
 export function ModalDiviserAddition({
   commande,
@@ -468,7 +471,7 @@ export function ModalDiviserAddition({
                     </div>
                     <div className="space-y-1">
                       <Label htmlFor="ref-part" className="text-xs">
-                        Référence D-Money / Waafi (optionnel)
+                        Référence mobile / bancaire (optionnel)
                       </Label>
                       <Input
                         id="ref-part"
@@ -482,20 +485,23 @@ export function ModalDiviserAddition({
 
                   <div className="space-y-1.5">
                     <Label className="text-xs">Mode de paiement de cette part</Label>
-                    <div className="grid grid-cols-3 gap-2">
-                      {MODES_PAIEMENT.map((m) => (
-                        <Button
-                          key={m.v}
-                          type="button"
-                          size="sm"
-                          variant={modePaiement === m.v ? "default" : "outline"}
-                          className="rounded-xl"
-                          onClick={() => setModePaiement(m.v)}
-                        >
-                          <m.icone className="size-3.5" />
-                          {LIBELLE_PAIEMENT[m.v]}
-                        </Button>
-                      ))}
+                    <div className="flex flex-wrap gap-2">
+                      {MODES_PAIEMENT_ORDRE.map((m) => {
+                        const Icone = iconeMode(m);
+                        return (
+                          <Button
+                            key={m}
+                            type="button"
+                            size="sm"
+                            variant={modePaiement === m ? "default" : "outline"}
+                            className="rounded-xl"
+                            onClick={() => setModePaiement(m)}
+                          >
+                            <Icone className="size-3.5" />
+                            {LIBELLE_PAIEMENT[m]}
+                          </Button>
+                        );
+                      })}
                     </div>
                   </div>
                 </div>

@@ -5,6 +5,7 @@ import {
   Bike,
   CheckCircle2,
   Clock,
+  Copy,
   MapPin,
   MessageCircle,
   Minus,
@@ -30,13 +31,16 @@ import {
 import { PhotoPlatFlottante, resoudreImagePlat } from "@/components/PhotoPlatFlottante";
 import { cn } from "@/lib/utils";
 import {
+  estModePaiementNumerique,
   formatFdj,
   genererJetonSuivi,
   LIBELLE_PAIEMENT,
-  type StatutCommande,
+  modesPaiementActifs,
   type Categorie,
+  type ComptesPaiementConfig,
   type ModePaiement,
   type Plat,
+  type StatutCommande,
 } from "@/lib/menu";
 import { InstallAppButton } from "@/components/InstallAppButton";
 
@@ -74,6 +78,7 @@ type Resto = {
   boutique_active: boolean;
   livraison_active: boolean;
   frais_livraison_fdj: number;
+  comptes_paiement?: ComptesPaiementConfig | null;
 };
 
 function Boutique() {
@@ -88,6 +93,8 @@ function Boutique() {
   const [adresse, setAdresse] = useState("");
   const [note, setNote] = useState("");
   const [mode, setMode] = useState<ModePaiement>("especes");
+  const [refPaiement, setRefPaiement] = useState("");
+  const [telPaiement, setTelPaiement] = useState("");
   const [envoi, setEnvoi] = useState(false);
   const [confirmee, setConfirmee] = useState<number | null>(null);
   const [suivi, setSuivi] = useState<{
@@ -132,7 +139,7 @@ function Boutique() {
       const { data: r } = await supabase
         .from("restaurants")
         .select(
-          "id, nom, description, logo_url, photo_url, horaires, adresse, telephone, statut_abonnement, boutique_active, livraison_active, frais_livraison_fdj",
+          "id, nom, description, logo_url, photo_url, horaires, adresse, telephone, statut_abonnement, boutique_active, livraison_active, frais_livraison_fdj, comptes_paiement",
         )
         .eq("slug", slug)
         .maybeSingle();
@@ -156,6 +163,22 @@ function Boutique() {
     () => plats.filter((p) => panier[p.id]).map((p) => ({ plat: p, q: panier[p.id] ?? 0 })),
     [plats, panier],
   );
+  const modesActifs = useMemo(
+    () => modesPaiementActifs(resto?.comptes_paiement, resto?.telephone),
+    [resto?.comptes_paiement, resto?.telephone],
+  );
+
+  useEffect(() => {
+    if (!modesActifs.some((m) => m.mode === mode)) {
+      setMode(modesActifs[0]?.mode ?? "especes");
+    }
+  }, [modesActifs, mode]);
+
+  const compteActif = useMemo(
+    () => modesActifs.find((m) => m.mode === mode) ?? null,
+    [modesActifs, mode],
+  );
+
   const sousTotal = lignes.reduce((s, l) => s + l.q * l.plat.prix_fdj, 0);
   const frais = type === "livraison" ? (resto?.frais_livraison_fdj ?? 0) : 0;
   const total = sousTotal + frais;
@@ -171,6 +194,16 @@ function Boutique() {
       return n;
     });
 
+  async function copierCompte(numero: string) {
+    if (!numero) return;
+    try {
+      await navigator.clipboard.writeText(numero);
+      toast.success("Numéro / compte copié !");
+    } catch {
+      toast.error("Impossible de copier le numéro.");
+    }
+  }
+
   async function commander(e: React.FormEvent) {
     e.preventDefault();
     if (!resto || lignes.length === 0) return;
@@ -181,6 +214,15 @@ function Boutique() {
     }
     if (type === "livraison" && adresse.trim().length < 4) {
       toast.error("Indiquez votre adresse de livraison.");
+      return;
+    }
+    const estNumerique = estModePaiementNumerique(mode);
+    const ref = refPaiement.trim().toUpperCase();
+    const telP = telPaiement.replace(/\s+/g, "");
+    if (estNumerique && (ref.length < 4 || !/^\+?\d{8,12}$/.test(telP))) {
+      toast.error(
+        `Indiquez le code de transaction ${LIBELLE_PAIEMENT[mode]} et votre numéro de téléphone.`,
+      );
       return;
     }
     setEnvoi(true);
@@ -198,6 +240,8 @@ function Boutique() {
         total_fdj: total,
         mode_paiement: mode,
         statut_paiement: "en_attente",
+        reference_paiement: estNumerique ? ref : null,
+        telephone_paiement: estNumerique ? telP : null,
         statut: "nouvelle",
         note: note.trim() || null,
         jeton_suivi: jeton,
@@ -224,6 +268,8 @@ function Boutique() {
       setSuivi({ id: c.id, jeton, numero: c.numero, statut: c.statut as StatutCommande, type });
       setPanier({});
       setNote("");
+      setRefPaiement("");
+      setTelPaiement("");
     } catch (err) {
       const msg =
         err && typeof err === "object" && "message" in err
@@ -495,19 +541,78 @@ function Boutique() {
                 />
               </div>
             ) : null}
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <Label>Paiement</Label>
               <select
                 className="h-9 w-full rounded-md border bg-background px-2 text-sm"
                 value={mode}
                 onChange={(e) => setMode(e.target.value as ModePaiement)}
               >
-                {(["especes", "dmoney", "waafi"] as ModePaiement[]).map((m) => (
-                  <option key={m} value={m}>
-                    {LIBELLE_PAIEMENT[m]} {type === "livraison" ? "à la livraison" : "au retrait"}
+                {modesActifs.map((m) => (
+                  <option key={m.mode} value={m.mode}>
+                    {LIBELLE_PAIEMENT[m.mode]}
+                    {m.mode === "especes"
+                      ? ` ${type === "livraison" ? "à la livraison" : "au retrait"}`
+                      : ""}
                   </option>
                 ))}
               </select>
+
+              {estModePaiementNumerique(mode) ? (
+                <div className="space-y-2.5 rounded-2xl border border-primary/40 bg-primary/5 p-3">
+                  <p className="text-xs font-semibold text-foreground">
+                    Payer avec {LIBELLE_PAIEMENT[mode]}
+                  </p>
+                  {compteActif?.numero ? (
+                    <div className="flex items-center justify-between gap-2 rounded-xl border bg-background px-2.5 py-2">
+                      <div className="min-w-0">
+                        <p className="text-[11px] text-muted-foreground">
+                          {mode === "cacpay" || mode === "eab" || mode === "bcipay"
+                            ? "Compte / N° marchand"
+                            : "Numéro du restaurant"}
+                        </p>
+                        <p className="truncate font-mono text-xs font-bold">{compteActif.numero}</p>
+                        {compteActif.titulaire ? (
+                          <p className="truncate text-[11px] text-muted-foreground">
+                            Titulaire :{" "}
+                            <span className="font-medium text-foreground">
+                              {compteActif.titulaire}
+                            </span>
+                          </p>
+                        ) : null}
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-8 px-2.5 text-xs"
+                        onClick={() => void copierCompte(compteActif.numero)}
+                      >
+                        <Copy className="size-3.5" />
+                        Copier
+                      </Button>
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-muted-foreground">
+                      Numéro / compte du restaurant non renseigné — contactez le restaurant.
+                    </p>
+                  )}
+                  <Input
+                    value={telPaiement}
+                    onChange={(e) => setTelPaiement(e.target.value)}
+                    placeholder={`Votre numéro ${LIBELLE_PAIEMENT[mode]} (ex. 77 12 34 56)`}
+                    inputMode="tel"
+                    required
+                  />
+                  <Input
+                    value={refPaiement}
+                    onChange={(e) => setRefPaiement(e.target.value)}
+                    placeholder="Code / référence de transaction *"
+                    className="uppercase"
+                    required
+                  />
+                </div>
+              ) : null}
             </div>
             <div className="space-y-1.5">
               <Label>Note</Label>

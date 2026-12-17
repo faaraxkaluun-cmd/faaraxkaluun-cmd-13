@@ -582,6 +582,7 @@ export type Database = {
         Row: {
           adresse: string | null;
           boutique_active: boolean;
+          comptes_paiement: Json;
           created_at: string;
           description: string | null;
           fidelite_active: boolean;
@@ -607,6 +608,7 @@ export type Database = {
         Insert: {
           adresse?: string | null;
           boutique_active?: boolean;
+          comptes_paiement?: Json;
           created_at?: string;
           description?: string | null;
           fidelite_active?: boolean;
@@ -632,6 +634,7 @@ export type Database = {
         Update: {
           adresse?: string | null;
           boutique_active?: boolean;
+          comptes_paiement?: Json;
           created_at?: string;
           description?: string | null;
           fidelite_active?: boolean;
