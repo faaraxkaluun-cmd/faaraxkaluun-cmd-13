@@ -1,14 +1,31 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { ExternalLink, Plus, Store } from "lucide-react";
+import {
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  MessageCircle,
+  Plus,
+  Store,
+  XCircle,
+} from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { formatFdj } from "@/lib/menu";
-import { LIBELLE_ABONNEMENT, STATUTS_ABONNEMENT, slugifier } from "@/lib/abonnement";
+import { formatFdj, LIBELLE_PAIEMENT, type ModePaiement } from "@/lib/menu";
+import {
+  construireLienWhatsAppContact,
+  formaterDateExpiration,
+  LIBELLE_ABONNEMENT,
+  LIBELLE_CYCLE,
+  LIBELLE_FORFAIT,
+  LIBELLE_STATUT_DEMANDE,
+  STATUTS_ABONNEMENT,
+  slugifier,
+} from "@/lib/abonnement";
 
 export const Route = createFileRoute("/_authenticated/plateforme")({
   head: () => ({
@@ -32,27 +49,58 @@ type Resto = {
   telephone: string | null;
   adresse: string | null;
   statut_abonnement: string;
+  forfait: string;
+  cycle_abonnement: string | null;
+  abonnement_expire_le: string | null;
   boutique_active: boolean;
   created_at: string;
 };
 
+type DemandeAbonnement = {
+  id: string;
+  restaurant_id: string;
+  forfait: string;
+  cycle: string;
+  montant_fdj: number;
+  mode_paiement: string;
+  reference_paiement: string | null;
+  telephone_paiement: string | null;
+  statut: string;
+  note_admin: string | null;
+  created_at: string;
+  traite_at: string | null;
+};
+
 function Plateforme() {
   const [restos, setRestos] = useState<Resto[]>([]);
+  const [demandes, setDemandes] = useState<DemandeAbonnement[]>([]);
   const [stats, setStats] = useState<Record<string, { n: number; ca: number }>>({});
   const [employes, setEmployes] = useState<Record<string, number>>({});
   const [nom, setNom] = useState("");
   const [tel, setTel] = useState("");
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [traitementId, setTraitementId] = useState<string | null>(null);
 
   async function charger() {
-    const [r, c, p] = await Promise.all([
+    const [r, c, p, d] = await Promise.all([
       supabase
         .from("restaurants")
-        .select("id, nom, slug, telephone, adresse, statut_abonnement, boutique_active, created_at")
+        .select(
+          "id, nom, slug, telephone, adresse, statut_abonnement, forfait, cycle_abonnement, abonnement_expire_le, boutique_active, created_at",
+        )
         .order("created_at", { ascending: false }),
       supabase.from("commandes").select("restaurant_id, total_fdj, statut"),
       supabase.from("profiles").select("restaurant_id"),
+      supabase
+        .from("demandes_abonnement")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(100),
     ]);
     setRestos((r.data as Resto[]) ?? []);
+    if (!d.error && d.data) {
+      setDemandes(d.data as DemandeAbonnement[]);
+    }
     const s: Record<string, { n: number; ca: number }> = {};
     for (const x of c.data ?? []) {
       const e = (s[x.restaurant_id] ??= { n: 0, ca: 0 });
@@ -69,6 +117,21 @@ function Plateforme() {
   useEffect(() => {
     void charger();
   }, []);
+
+  const restosParId = useMemo(() => {
+    const map = new Map<string, Resto>();
+    for (const r of restos) map.set(r.id, r);
+    return map;
+  }, [restos]);
+
+  const demandesEnAttente = useMemo(
+    () => demandes.filter((d) => d.statut === "en_attente"),
+    [demandes],
+  );
+  const demandesTraitees = useMemo(
+    () => demandes.filter((d) => d.statut !== "en_attente").slice(0, 10),
+    [demandes],
+  );
 
   const totaux = useMemo(() => {
     const t = { actifs: 0, essai: 0, suspendus: 0, ca: 0, commandes: 0 };
@@ -94,7 +157,7 @@ function Plateforme() {
       return;
     }
     setRestos((l) => l.map((r) => (r.id === id ? { ...r, statut_abonnement: statut } : r)));
-    toast.success(`Abonnement : ${LIBELLE_ABONNEMENT[statut]}`);
+    toast.success(`Abonnement : ${LIBELLE_ABONNEMENT[statut] ?? statut}`);
   }
 
   async function basculerBoutique(id: string, actif: boolean) {
@@ -108,6 +171,35 @@ function Plateforme() {
     }
     setRestos((l) => l.map((r) => (r.id === id ? { ...r, boutique_active: actif } : r)));
     toast.success(actif ? "Boutique activée" : "Boutique désactivée");
+  }
+
+  async function traiterDemande(demande: DemandeAbonnement, decision: "validee" | "refusee") {
+    setTraitementId(demande.id);
+    try {
+      const note = notes[demande.id]?.trim() || null;
+      const { error } = await supabase.rpc("valider_demande_abonnement", {
+        p_demande_id: demande.id,
+        p_decision: decision,
+        p_note: note,
+      });
+      if (error) {
+        toast.error(error.message || "Action impossible.");
+        return;
+      }
+      toast.success(
+        decision === "validee"
+          ? `Abonnement validé (${demande.cycle === "annuel" ? "+1 an" : "+30 jours"}).`
+          : "Demande refusée.",
+      );
+      setNotes((prev) => {
+        const copie = { ...prev };
+        delete copie[demande.id];
+        return copie;
+      });
+      await charger();
+    } finally {
+      setTraitementId(null);
+    }
   }
 
   async function creer(e: React.FormEvent) {
@@ -142,7 +234,7 @@ function Plateforme() {
           ["Restaurants", restos.length],
           ["Abonnés actifs", totaux.actifs],
           ["En essai", totaux.essai],
-          ["Commandes", totaux.commandes],
+          ["Demandes en attente", demandesEnAttente.length],
           ["Volume traité", formatFdj(totaux.ca)],
         ].map(([l, v]) => (
           <div key={l} className="rounded-2xl border bg-card p-4">
@@ -151,6 +243,144 @@ function Plateforme() {
           </div>
         ))}
       </div>
+
+      {/* Section demandes d'abonnement en attente */}
+      <section className="space-y-3 rounded-3xl border bg-card p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-xl font-bold">Demandes d'abonnement en attente</h2>
+            <p className="text-xs text-muted-foreground">
+              Validez en 1 clic pour activer le forfait et prolonger la date d'expiration (+30 j ou
+              +1 an).
+            </p>
+          </div>
+          <Badge variant={demandesEnAttente.length > 0 ? "default" : "secondary"}>
+            {demandesEnAttente.length} en attente
+          </Badge>
+        </div>
+
+        {demandesEnAttente.length === 0 ? (
+          <p className="py-4 text-center text-sm text-muted-foreground">
+            Aucune demande d'abonnement en attente pour le moment.
+          </p>
+        ) : (
+          <div className="space-y-3">
+            {demandesEnAttente.map((d) => {
+              const resto = restosParId.get(d.restaurant_id);
+              const modeLibelle =
+                LIBELLE_PAIEMENT[d.mode_paiement as ModePaiement] ?? d.mode_paiement;
+              const telContact = d.telephone_paiement || resto?.telephone;
+              const waContact = construireLienWhatsAppContact(
+                telContact,
+                `Bonjour ${resto?.nom ?? ""}, concernant votre demande d'abonnement Dalbo QR (${LIBELLE_FORFAIT[d.forfait] ?? d.forfait} ${LIBELLE_CYCLE[d.cycle] ?? d.cycle} - ${formatFdj(d.montant_fdj)}) :`,
+              );
+              const dureeLabel = d.cycle === "annuel" ? "+1 an" : "+30 j";
+              const enCours = traitementId === d.id;
+
+              return (
+                <div
+                  key={d.id}
+                  className="space-y-3 rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-display text-base font-bold">
+                          {resto?.nom ?? "Restaurant"}
+                        </span>
+                        {resto ? (
+                          <span className="text-xs text-muted-foreground">/r/{resto.slug}</span>
+                        ) : null}
+                        <Badge variant="secondary" className="gap-1 text-[11px]">
+                          <Clock className="size-3" /> {LIBELLE_FORFAIT[d.forfait] ?? d.forfait} ·{" "}
+                          {LIBELLE_CYCLE[d.cycle] ?? d.cycle}
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        <strong className="text-foreground">{formatFdj(d.montant_fdj)}</strong> ·{" "}
+                        {modeLibelle} · Réf :{" "}
+                        <span className="font-mono font-semibold text-foreground">
+                          {d.reference_paiement ?? "—"}
+                        </span>{" "}
+                        · Tél : {telContact ?? "—"} · Demandé le{" "}
+                        {new Date(d.created_at).toLocaleDateString("fr-FR")}
+                      </p>
+                    </div>
+                    {waContact ? (
+                      <a
+                        href={waContact}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[#16A34A] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#15803D]"
+                      >
+                        <MessageCircle className="size-3.5" /> WhatsApp gérant
+                      </a>
+                    ) : null}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Input
+                      className="max-w-xs bg-background text-xs"
+                      placeholder="Note interne / motif (optionnel)"
+                      value={notes[d.id] ?? ""}
+                      onChange={(e) => setNotes((prev) => ({ ...prev, [d.id]: e.target.value }))}
+                    />
+                    <Button
+                      size="sm"
+                      disabled={enCours}
+                      onClick={() => void traiterDemande(d, "validee")}
+                    >
+                      <CheckCircle2 className="size-4" /> Valider ({dureeLabel})
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      disabled={enCours}
+                      onClick={() => void traiterDemande(d, "refusee")}
+                    >
+                      <XCircle className="size-4" /> Refuser
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {demandesTraitees.length > 0 ? (
+          <details className="pt-2">
+            <summary className="cursor-pointer text-xs font-semibold text-muted-foreground hover:text-foreground">
+              Historique récent ({demandesTraitees.length} demande
+              {demandesTraitees.length > 1 ? "s" : ""} traitée
+              {demandesTraitees.length > 1 ? "s" : ""})
+            </summary>
+            <div className="mt-3 space-y-2">
+              {demandesTraitees.map((d) => {
+                const resto = restosParId.get(d.restaurant_id);
+                const modeLibelle =
+                  LIBELLE_PAIEMENT[d.mode_paiement as ModePaiement] ?? d.mode_paiement;
+                return (
+                  <div
+                    key={d.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-background px-3 py-2 text-xs"
+                  >
+                    <div>
+                      <span className="font-semibold">{resto?.nom ?? "Restaurant"}</span> ·{" "}
+                      {LIBELLE_FORFAIT[d.forfait] ?? d.forfait} ({LIBELLE_CYCLE[d.cycle] ?? d.cycle}
+                      ) · {formatFdj(d.montant_fdj)} · {modeLibelle}
+                      {d.reference_paiement ? ` · Réf: ${d.reference_paiement}` : ""}
+                      {d.note_admin ? <span className="italic"> — {d.note_admin}</span> : null}
+                    </div>
+                    <Badge variant={d.statut === "validee" ? "default" : "destructive"}>
+                      {LIBELLE_STATUT_DEMANDE[d.statut] ?? d.statut}
+                    </Badge>
+                  </div>
+                );
+              })}
+            </div>
+          </details>
+        ) : null}
+      </section>
 
       <form onSubmit={creer} className="flex flex-wrap gap-2 rounded-2xl border bg-card p-4">
         <Input
@@ -183,6 +413,19 @@ function Plateforme() {
               <p className="text-xs text-muted-foreground">
                 /r/{r.slug} · {r.telephone ?? "—"} · inscrit le{" "}
                 {new Date(r.created_at).toLocaleDateString("fr-FR")}
+              </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Forfait :{" "}
+                <strong className="text-foreground">
+                  {LIBELLE_FORFAIT[r.forfait] ?? r.forfait}
+                </strong>
+                {r.cycle_abonnement
+                  ? ` (${LIBELLE_CYCLE[r.cycle_abonnement] ?? r.cycle_abonnement})`
+                  : ""}{" "}
+                · Expire :{" "}
+                <strong className="text-foreground">
+                  {formaterDateExpiration(r.abonnement_expire_le)}
+                </strong>
               </p>
             </div>
             <div className="text-xs text-muted-foreground">

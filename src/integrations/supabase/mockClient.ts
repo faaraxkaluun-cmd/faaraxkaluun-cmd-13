@@ -685,6 +685,9 @@ type TableData = {
     telephone: string | null;
     adresse: string | null;
     statut_abonnement: string;
+    forfait: string;
+    cycle_abonnement: string | null;
+    abonnement_expire_le: string | null;
     boutique_active: boolean;
     livraison_active: boolean;
     frais_livraison_fdj: number;
@@ -731,6 +734,7 @@ class MockDatabase {
       paiements_addition: [],
       codes_promo: [...DEFAULT_CODES_PROMO],
       fidelite_clients: [...DEFAULT_FIDELITE_CLIENTS],
+      demandes_abonnement: [],
       appels_serveur: [],
       profiles: [
         {
@@ -761,6 +765,9 @@ class MockDatabase {
           telephone: "+253 21 35 00 00",
           adresse: "Place Menelik, Djibouti",
           statut_abonnement: "actif",
+          forfait: "pro",
+          cycle_abonnement: "mensuel",
+          abonnement_expire_le: new Date(Date.now() + 21 * 24 * 60 * 60 * 1000).toISOString(),
           boutique_active: true,
           livraison_active: true,
           frais_livraison_fdj: 500,
@@ -1226,6 +1233,9 @@ class MockQueryBuilder<
               telephone: null,
               adresse: null,
               statut_abonnement: "essai",
+              forfait: "essai",
+              cycle_abonnement: null,
+              abonnement_expire_le: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(),
               boutique_active: true,
               livraison_active: false,
               frais_livraison_fdj: 0,
@@ -1279,24 +1289,34 @@ class MockQueryBuilder<
                           derniere_commande_at: null,
                           updated_at: nowIso,
                         }
-                      : this.tableName === "commandes"
+                      : this.tableName === "demandes_abonnement"
                         ? {
-                            type_commande: "sur_place",
-                            frais_livraison_fdj: 0,
-                            nom_client: null,
-                            telephone_client: null,
-                            adresse_livraison: null,
+                            statut: "en_attente",
                             reference_paiement: null,
                             telephone_paiement: null,
-                            paiement_verifie_at: null,
-                            servie_at: null,
-                            note: null,
-                            montant_paye_fdj: 0,
-                            code_promo_utilise: null,
-                            remise_fdj: 0,
-                            fidelite_utilisee: false,
+                            note_admin: null,
+                            created_by: mockDb.getActiveUser()?.id ?? null,
+                            traite_par: null,
+                            traite_at: null,
                           }
-                        : {};
+                        : this.tableName === "commandes"
+                          ? {
+                              type_commande: "sur_place",
+                              frais_livraison_fdj: 0,
+                              nom_client: null,
+                              telephone_client: null,
+                              adresse_livraison: null,
+                              reference_paiement: null,
+                              telephone_paiement: null,
+                              paiement_verifie_at: null,
+                              servie_at: null,
+                              note: null,
+                              montant_paye_fdj: 0,
+                              code_promo_utilise: null,
+                              remise_fdj: 0,
+                              fidelite_utilisee: false,
+                            }
+                          : {};
 
       const cleanItem = { ...item } as Record<string, unknown>;
       if (this.tableName === "codes_promo" && typeof cleanItem["code"] === "string") {
@@ -1762,6 +1782,52 @@ export function createMockSupabaseClient() {
             recompenses_disponibles: client?.recompenses_disponibles ?? 0,
             progression: nbCommandes % seuil,
           },
+          error: null,
+        };
+      }
+      if (fnName === "valider_demande_abonnement") {
+        const demandeId = String(params?.["p_demande_id"] ?? "");
+        const decision = String(params?.["p_decision"] ?? "");
+        const note = params?.["p_note"] ? String(params["p_note"]).trim() || null : null;
+        if (decision !== "validee" && decision !== "refusee") {
+          return { data: null, error: { message: "Décision invalide." } };
+        }
+        const demandes = mockDb.getTable<Record<string, unknown>>("demandes_abonnement");
+        const demande = demandes.find((d) => d["id"] === demandeId);
+        if (!demande) {
+          return { data: null, error: { message: "Demande introuvable." } };
+        }
+        if (demande["statut"] !== "en_attente") {
+          return { data: null, error: { message: "Cette demande a déjà été traitée." } };
+        }
+        const nowIso = new Date().toISOString();
+        demande["statut"] = decision;
+        demande["note_admin"] = note;
+        demande["traite_par"] = mockDb.getActiveUser()?.id ?? null;
+        demande["traite_at"] = nowIso;
+
+        let nouvelExpire: string | null = null;
+        if (decision === "validee") {
+          const restos = mockDb.getTable<TableData["restaurants"][number]>("restaurants");
+          const resto = restos.find((r) => r.id === demande["restaurant_id"]);
+          if (resto) {
+            const baseMs = Math.max(
+              resto.abonnement_expire_le ? new Date(resto.abonnement_expire_le).getTime() : 0,
+              Date.now(),
+            );
+            const ajoutMs =
+              demande["cycle"] === "annuel" ? 365 * 24 * 60 * 60 * 1000 : 30 * 24 * 60 * 60 * 1000;
+            nouvelExpire = new Date(baseMs + ajoutMs).toISOString();
+            resto.statut_abonnement = "actif";
+            resto.forfait = String(demande["forfait"] ?? "essentiel");
+            resto.cycle_abonnement = String(demande["cycle"] ?? "mensuel");
+            resto.abonnement_expire_le = nouvelExpire;
+            resto.updated_at = nowIso;
+          }
+        }
+        mockDb.saveToStorage();
+        return {
+          data: { ok: true, statut: decision, abonnement_expire_le: nouvelExpire },
           error: null,
         };
       }

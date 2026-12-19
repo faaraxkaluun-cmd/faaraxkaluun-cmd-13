@@ -11,9 +11,13 @@ export type RestaurantCourant = {
   adresse: string | null;
   telephone: string | null;
   statut_abonnement: string;
+  forfait: string;
+  cycle_abonnement: string | null;
+  abonnement_expire_le: string | null;
 };
 
 export type EspaceCourant = {
+  user_id: string;
   email: string;
   nom_complet: string;
   role: Role;
@@ -38,13 +42,16 @@ export function useEspace(): EspaceCourant | null {
       if (p.restaurant_id) {
         const { data: r } = await supabase
           .from("restaurants")
-          .select("id, nom, slug, logo_url, adresse, telephone, statut_abonnement")
+          .select(
+            "id, nom, slug, logo_url, adresse, telephone, statut_abonnement, forfait, cycle_abonnement, abonnement_expire_le",
+          )
           .eq("id", p.restaurant_id)
           .maybeSingle();
         restaurant = r ?? null;
       }
       if (actif)
         setEspace({
+          user_id: u.user.id,
           email: u.user.email ?? "",
           nom_complet: p.nom_complet,
           role: p.role as Role,

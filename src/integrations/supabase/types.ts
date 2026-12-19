@@ -223,6 +223,65 @@ export type Database = {
           },
         ];
       };
+      demandes_abonnement: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          cycle: string;
+          forfait: string;
+          id: string;
+          mode_paiement: string;
+          montant_fdj: number;
+          note_admin: string | null;
+          reference_paiement: string | null;
+          restaurant_id: string;
+          statut: string;
+          telephone_paiement: string | null;
+          traite_at: string | null;
+          traite_par: string | null;
+        };
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          cycle: string;
+          forfait: string;
+          id?: string;
+          mode_paiement: string;
+          montant_fdj: number;
+          note_admin?: string | null;
+          reference_paiement?: string | null;
+          restaurant_id: string;
+          statut?: string;
+          telephone_paiement?: string | null;
+          traite_at?: string | null;
+          traite_par?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          cycle?: string;
+          forfait?: string;
+          id?: string;
+          mode_paiement?: string;
+          montant_fdj?: number;
+          note_admin?: string | null;
+          reference_paiement?: string | null;
+          restaurant_id?: string;
+          statut?: string;
+          telephone_paiement?: string | null;
+          traite_at?: string | null;
+          traite_par?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "demandes_abonnement_restaurant_id_fkey";
+            columns: ["restaurant_id"];
+            isOneToOne: false;
+            referencedRelation: "restaurants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       fidelite_clients: {
         Row: {
           created_at: string;
@@ -580,15 +639,18 @@ export type Database = {
       };
       restaurants: {
         Row: {
+          abonnement_expire_le: string | null;
           adresse: string | null;
           boutique_active: boolean;
           comptes_paiement: Json;
           created_at: string;
+          cycle_abonnement: string | null;
           description: string | null;
           fidelite_active: boolean;
           fidelite_seuil_commandes: number;
           fidelite_type_remise: string;
           fidelite_valeur_remise: number;
+          forfait: string;
           frais_livraison_fdj: number;
           heure_fermeture: string | null;
           heure_ouverture: string | null;
@@ -606,15 +668,18 @@ export type Database = {
           updated_at: string;
         };
         Insert: {
+          abonnement_expire_le?: string | null;
           adresse?: string | null;
           boutique_active?: boolean;
           comptes_paiement?: Json;
           created_at?: string;
+          cycle_abonnement?: string | null;
           description?: string | null;
           fidelite_active?: boolean;
           fidelite_seuil_commandes?: number;
           fidelite_type_remise?: string;
           fidelite_valeur_remise?: number;
+          forfait?: string;
           frais_livraison_fdj?: number;
           heure_fermeture?: string | null;
           heure_ouverture?: string | null;
@@ -632,15 +697,18 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          abonnement_expire_le?: string | null;
           adresse?: string | null;
           boutique_active?: boolean;
           comptes_paiement?: Json;
           created_at?: string;
+          cycle_abonnement?: string | null;
           description?: string | null;
           fidelite_active?: boolean;
           fidelite_seuil_commandes?: number;
           fidelite_type_remise?: string;
           fidelite_valeur_remise?: number;
+          forfait?: string;
           frais_livraison_fdj?: number;
           heure_fermeture?: string | null;
           heure_ouverture?: string | null;
@@ -697,6 +765,10 @@ export type Database = {
       };
       valider_code_promo: {
         Args: { p_code: string; p_restaurant_id: string; p_sous_total: number };
+        Returns: Json;
+      };
+      valider_demande_abonnement: {
+        Args: { p_decision: string; p_demande_id: string; p_note?: string | null };
         Returns: Json;
       };
     };

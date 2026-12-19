@@ -30,6 +30,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { TicketImpression } from "@/components/TicketImpression";
 import { GestionPlats } from "@/components/admin/GestionPlats";
 import { GestionBoutique } from "@/components/admin/GestionBoutique";
+import { GestionAbonnement } from "@/components/admin/GestionAbonnement";
 import { GestionPromosFidelite } from "@/components/admin/GestionPromosFidelite";
 import { RapportsFinanciers } from "@/components/admin/RapportsFinanciers";
 import { MessageAbonnement } from "@/components/admin/MessageAbonnement";
@@ -97,7 +98,7 @@ export const Route = createFileRoute("/_authenticated/admin")({
 });
 
 type Filtre = "toutes" | "en_attente" | "paye" | "servie" | "annulee";
-type Onglet = "direct" | "historique" | "menu" | "boutique" | "promos" | "rapports";
+type Onglet = "direct" | "historique" | "menu" | "boutique" | "promos" | "rapports" | "abonnement";
 
 const FILTRES: [Filtre, string][] = [
   ["toutes", "Toutes"],
@@ -144,7 +145,8 @@ function VueAdmin() {
         tab === "historique" ||
         tab === "direct" ||
         tab === "promos" ||
-        tab === "rapports"
+        tab === "rapports" ||
+        tab === "abonnement"
       ) {
         setOnglet(tab as Onglet);
       }
@@ -450,6 +452,7 @@ function VueAdmin() {
               ["boutique", "Boutique", UtensilsCrossed],
               ["promos", "Codes promo & Fidélité", Tag],
               ["rapports", "Rapports financiers", BarChart3],
+              ["abonnement", "Mon abonnement", CreditCard],
             ] as [Onglet, string, typeof History][]
           ).map(([valeur, libelle, Icone]) => (
             <button
@@ -494,7 +497,9 @@ function VueAdmin() {
           </div>
         )}
 
-        {onglet === "rapports" ? (
+        {onglet === "abonnement" ? (
+          <GestionAbonnement />
+        ) : onglet === "rapports" ? (
           <RapportsFinanciers />
         ) : onglet === "promos" ? (
           <GestionPromosFidelite />
