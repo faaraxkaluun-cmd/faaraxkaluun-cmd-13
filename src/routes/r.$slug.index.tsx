@@ -858,12 +858,6 @@ function VueClient() {
             <div className="flex items-center gap-2 sm:gap-3">
               <LanguageSwitcher variant="dark" />
               <InstallAppButton />
-              <Link
-                to="/auth"
-                className="text-xs font-medium text-sidebar-foreground/75 underline underline-offset-4 hover:text-sidebar-primary"
-              >
-                {t.common.restaurantSpace}
-              </Link>
             </div>
           </div>
           <div className="mt-5 flex items-center gap-3">

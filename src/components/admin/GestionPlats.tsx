@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import {
   Sparkles,
   Camera,
+  SwitchCamera,
   ImagePlus,
   Loader2,
   Upload,
@@ -397,8 +398,8 @@ export function GestionPlats() {
           </div>
           <div className="space-y-1.5">
             <Label>Photo du plat</Label>
-            <div className="flex gap-2">
-              <Button type="button" variant="outline" className="flex-1" asChild>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" className="min-w-[100px] flex-1" asChild>
                 <label className="cursor-pointer">
                   {photoEnvoi === "form" ? (
                     <Loader2 className="size-4 animate-spin" />
@@ -418,7 +419,27 @@ export function GestionPlats() {
                   />
                 </label>
               </Button>
-              <Button type="button" variant="outline" className="flex-1" asChild>
+              <Button type="button" variant="outline" className="min-w-[100px] flex-1" asChild>
+                <label className="cursor-pointer">
+                  {photoEnvoi === "form" ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : (
+                    <SwitchCamera className="size-4" />
+                  )}{" "}
+                  Selfie
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="user"
+                    className="sr-only"
+                    onChange={(e) => {
+                      void televerser(e.target.files?.[0], null);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+              </Button>
+              <Button type="button" variant="outline" className="min-w-[100px] flex-1" asChild>
                 <label className="cursor-pointer">
                   <Upload className="size-4" /> Importer
                   <input
