@@ -160,39 +160,62 @@ async function buildSitemapXml(origin: string): Promise<string> {
   ].join("\n");
 }
 
+const EST_PRODUCTION = process.env["VERCEL"] === "1" || process.env["NODE_ENV"] === "production";
+
+function avecEntetesSecurite(response: Response): Response {
+  const headers = new Headers(response.headers);
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  if (EST_PRODUCTION) {
+    headers.set("X-Frame-Options", "SAMEORIGIN");
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const pathname = new URL(request.url).pathname;
       if (pathname === "/robots.txt") {
-        return new Response(buildRobotsTxt(resolveOrigin(request)), {
-          status: 200,
-          headers: {
-            "content-type": "text/plain; charset=utf-8",
-            "cache-control": "public, max-age=3600",
-          },
-        });
+        return avecEntetesSecurite(
+          new Response(buildRobotsTxt(resolveOrigin(request)), {
+            status: 200,
+            headers: {
+              "content-type": "text/plain; charset=utf-8",
+              "cache-control": "public, max-age=3600",
+            },
+          }),
+        );
       }
       if (pathname === "/sitemap.xml") {
         const xml = await buildSitemapXml(resolveOrigin(request));
-        return new Response(xml, {
-          status: 200,
-          headers: {
-            "content-type": "application/xml; charset=utf-8",
-            "cache-control": "public, max-age=3600",
-          },
-        });
+        return avecEntetesSecurite(
+          new Response(xml, {
+            status: 200,
+            headers: {
+              "content-type": "application/xml; charset=utf-8",
+              "cache-control": "public, max-age=3600",
+            },
+          }),
+        );
       }
 
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return await normalizeCatastrophicSsrResponse(response);
+      return avecEntetesSecurite(await normalizeCatastrophicSsrResponse(response));
     } catch (error) {
       console.error(error);
-      return new Response(renderErrorPage(), {
-        status: 500,
-        headers: { "content-type": "text/html; charset=utf-8" },
-      });
+      return avecEntetesSecurite(
+        new Response(renderErrorPage(), {
+          status: 500,
+          headers: { "content-type": "text/html; charset=utf-8" },
+        }),
+      );
     }
   },
 };

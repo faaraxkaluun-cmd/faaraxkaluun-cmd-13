@@ -6,40 +6,17 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatFdj, type Categorie, type Plat } from "@/lib/menu";
-import { OG_IMAGE_META, OG_IMAGE_URL, SITE_NAME, urlCanonique } from "@/lib/seo";
+import { chargerMetaRestaurant, construireHeadRestaurant } from "@/lib/seo-restaurant";
 
 export const Route = createFileRoute("/r/$slug/carte")({
-  head: ({ params }) => {
-    const canonical = urlCanonique(`/r/${encodeURIComponent(params.slug)}/carte`);
-    const titre = "Carte imprimable par catégorie — Dalbo QR";
-    const description =
-      "Version imprimable (PDF) de la carte du restaurant : entrées, plats, grillades, desserts et boissons avec prix en FDJ, pour les serveurs et les clients sur place.";
-    return {
-      meta: [
-        { title: titre },
-        { name: "description", content: description },
-        { property: "og:title", content: "Carte imprimable — Dalbo QR" },
-        {
-          property: "og:description",
-          content:
-            "Menu complet par catégorie, prêt à imprimer ou à enregistrer en PDF. Prix en FDJ.",
-        },
-        { property: "og:site_name", content: SITE_NAME },
-        { property: "og:type", content: "website" },
-        { property: "og:url", content: canonical },
-        ...OG_IMAGE_META,
-        { name: "twitter:card", content: "summary_large_image" },
-        { name: "twitter:title", content: "Carte imprimable — Dalbo QR" },
-        {
-          name: "twitter:description",
-          content:
-            "Menu complet par catégorie, prêt à imprimer ou à enregistrer en PDF. Prix en FDJ.",
-        },
-        { name: "twitter:image", content: OG_IMAGE_URL },
-      ],
-      links: [{ rel: "canonical", href: canonical }],
-    };
-  },
+  loader: ({ params }) => chargerMetaRestaurant(params.slug),
+  head: ({ params, loaderData }) =>
+    construireHeadRestaurant({
+      slug: params.slug,
+      chemin: `/r/${encodeURIComponent(params.slug)}/carte`,
+      meta: loaderData,
+      variante: "carte",
+    }),
   component: CarteImprimable,
 });
 

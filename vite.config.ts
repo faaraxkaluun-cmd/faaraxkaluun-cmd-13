@@ -12,6 +12,11 @@ export default defineConfig({
       host: "0.0.0.0",
       port: 3000,
       allowedHosts: true,
+      headers: {
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "strict-origin-when-cross-origin",
+        "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+      },
     },
     optimizeDeps: {
       include: [

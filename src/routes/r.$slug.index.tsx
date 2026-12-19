@@ -26,7 +26,7 @@ import {
 
 import { supabase } from "@/integrations/supabase/client";
 import type { Json, Tables } from "@/integrations/supabase/types";
-import { OG_IMAGE_META, OG_IMAGE_URL, SITE_NAME, urlCanonique } from "@/lib/seo";
+import { chargerMetaRestaurant, construireHeadRestaurant } from "@/lib/seo-restaurant";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -146,29 +146,14 @@ export const Route = createFileRoute("/r/$slug/")({
   validateSearch: (s: Record<string, unknown>) => ({
     table: s["table"] ? Number(s["table"]) || undefined : undefined,
   }),
-  head: ({ params }) => {
-    const canonical = urlCanonique(`/r/${encodeURIComponent(params.slug)}`);
-    const titre = "Menu QR & commande à table — Dalbo QR";
-    const description =
-      "Consultez la carte du restaurant, choisissez votre table, commandez et payez en D-Money, Waafi, CAC Pay, SabaPay, EAB, BCI Pay ou espèces. Prix en FDJ.";
-    return {
-      meta: [
-        { title: titre },
-        { name: "description", content: description },
-        { property: "og:title", content: titre },
-        { property: "og:description", content: description },
-        { property: "og:site_name", content: SITE_NAME },
-        { property: "og:type", content: "website" },
-        { property: "og:url", content: canonical },
-        ...OG_IMAGE_META,
-        { name: "twitter:card", content: "summary_large_image" },
-        { name: "twitter:title", content: titre },
-        { name: "twitter:description", content: description },
-        { name: "twitter:image", content: OG_IMAGE_URL },
-      ],
-      links: [{ rel: "canonical", href: canonical }],
-    };
-  },
+  loader: ({ params }) => chargerMetaRestaurant(params.slug),
+  head: ({ params, loaderData }) =>
+    construireHeadRestaurant({
+      slug: params.slug,
+      chemin: `/r/${encodeURIComponent(params.slug)}`,
+      meta: loaderData,
+      variante: "menu",
+    }),
   component: VueClient,
 });
 
