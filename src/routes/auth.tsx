@@ -12,7 +12,7 @@ import { ACCUEIL_PAR_ROLE, type Role } from "@/lib/auth";
 export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
-      { title: "Connexion — Espace restaurant | Speedy Menu Pro" },
+      { title: "Connexion — Espace restaurant | Dalbo QR" },
       {
         name: "description",
         content: "Connexion du personnel : administration, serveurs, cuisine et caisse.",

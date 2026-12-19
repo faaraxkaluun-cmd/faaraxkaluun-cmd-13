@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
     meta: [
-      { title: "Nouveau mot de passe | Speedy Menu Pro" },
+      { title: "Nouveau mot de passe | Dalbo QR" },
       {
         name: "description",
         content: "Choisissez un nouveau mot de passe pour votre compte du personnel.",

@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Speedy Menu Pro",
-  "short_name": "Speedy Menu",
-  "description": "Menus QR, commandes et boutiques en ligne pour restaurants.",
+  "name": "Dalbo QR",
+  "short_name": "Dalbo QR",
+  "description": "Menus QR, commandes à table, caisse, tickets et boutiques en ligne pour restaurants à Djibouti.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

@@ -14,6 +14,7 @@ import { Toaster } from "../components/ui/sonner";
 import { PWAInstallBanner } from "../components/PWAInstallBanner";
 import { OfflineIndicator } from "../components/OfflineIndicator";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { OG_IMAGE_META, OG_IMAGE_URL, SITE_NAME, SITE_URL } from "../lib/seo";
 
 function NotFoundComponent() {
   return (
@@ -75,20 +76,14 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
   );
 }
 
-const DONNEES_STRUCTUREES = {
+const DONNEES_ORGANISATION = {
   "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  name: "Speedy Menu Pro",
-  applicationCategory: "BusinessApplication",
-  operatingSystem: "All",
+  "@type": "Organization",
+  name: SITE_NAME,
+  url: SITE_URL,
+  logo: OG_IMAGE_URL,
+  areaServed: "DJ",
   inLanguage: "fr",
-  description:
-    "Créez le menu QR de votre restaurant : commandes à table en temps réel, écran cuisine, service en salle, caisse et paiements D-Money, Waafi ou espèces.",
-  offers: {
-    "@type": "Offer",
-    price: "0",
-    priceCurrency: "DJF",
-  },
 };
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
@@ -96,42 +91,42 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Speedy Menu Pro — Menu QR et commandes pour restaurants" },
+      { title: "Dalbo QR — Menu QR & Caisse pour restaurants à Djibouti" },
       {
         name: "description",
         content:
-          "Créez le menu QR de votre restaurant : commandes à table en temps réel, cuisine, caisse et paiements D-Money, Waafi ou espèces.",
+          "Créez le menu QR de votre restaurant en 5 minutes : commandes à table en temps réel, cuisine, caisse, tickets et paiements D-Money, Waafi, CAC Pay, SabaPay, EAB, BCI Pay ou espèces.",
       },
       {
         property: "og:title",
-        content: "Speedy Menu Pro — Menu QR et commandes pour restaurants",
+        content: "Dalbo QR — Menu QR & Caisse pour restaurants à Djibouti",
       },
       {
         property: "og:description",
         content:
-          "Créez le menu QR de votre restaurant : commandes à table en temps réel, cuisine, caisse et paiements D-Money, Waafi ou espèces.",
+          "Créez le menu QR de votre restaurant en 5 minutes : commandes à table en temps réel, cuisine, caisse, tickets et paiements D-Money, Waafi, CAC Pay, SabaPay, EAB, BCI Pay ou espèces.",
       },
-      { property: "og:site_name", content: "Speedy Menu Pro" },
+      { property: "og:site_name", content: SITE_NAME },
       { property: "og:locale", content: "fr_DJ" },
       { property: "og:type", content: "website" },
-      { property: "og:image", content: "/icon-512.png" },
-      { name: "author", content: "Speedy Menu Pro" },
+      ...OG_IMAGE_META,
+      { name: "author", content: SITE_NAME },
       { name: "theme-color", content: "#C2552D" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "mobile-web-app-capable", content: "yes" },
-      { name: "apple-mobile-web-app-title", content: "Speedy Menu" },
+      { name: "apple-mobile-web-app-title", content: SITE_NAME },
       { name: "apple-mobile-web-app-status-bar-style", content: "default" },
       { name: "twitter:card", content: "summary_large_image" },
       {
         name: "twitter:title",
-        content: "Speedy Menu Pro — Menu QR et commandes pour restaurants",
+        content: "Dalbo QR — Menu QR & Caisse pour restaurants à Djibouti",
       },
       {
         name: "twitter:description",
         content:
-          "Menus QR interactifs, commandes en temps réel, écran cuisine et encaissement pour restaurants.",
+          "Créez le menu QR de votre restaurant en 5 minutes : commandes à table en temps réel, cuisine, caisse, tickets et paiements D-Money, Waafi, CAC Pay, SabaPay, EAB, BCI Pay ou espèces.",
       },
-      { name: "twitter:image", content: "/icon-512.png" },
+      { name: "twitter:image", content: OG_IMAGE_URL },
     ],
     links: [
       {
@@ -151,7 +146,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     scripts: [
       {
         type: "application/ld+json",
-        children: JSON.stringify(DONNEES_STRUCTUREES),
+        children: JSON.stringify(DONNEES_ORGANISATION),
       },
     ],
   }),

@@ -24,13 +24,13 @@ import { useEspace } from "@/lib/use-espace";
 export const Route = createFileRoute("/_authenticated/cuisine")({
   head: () => ({
     meta: [
-      { title: "Écran Cuisine — Commandes en préparation | Speedy Menu Pro" },
+      { title: "Écran Cuisine — Commandes en préparation | Dalbo QR" },
       {
         name: "description",
         content:
           "Écran cuisine plein format : nouvelles commandes, préparations en cours et plats prêts, avec chronomètre et alertes d'attente.",
       },
-      { property: "og:title", content: "Écran Cuisine — Speedy Menu Pro" },
+      { property: "og:title", content: "Écran Cuisine — Dalbo QR" },
       {
         property: "og:description",
         content:

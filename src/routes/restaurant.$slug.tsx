@@ -43,25 +43,38 @@ import {
   type StatutCommande,
 } from "@/lib/menu";
 import { InstallAppButton } from "@/components/InstallAppButton";
+import { OG_IMAGE_META, OG_IMAGE_URL, SITE_NAME, urlCanonique } from "@/lib/seo";
 
 export const Route = createFileRoute("/restaurant/$slug")({
-  head: () => ({
-    meta: [
-      { title: "Boutique en ligne — commande à emporter ou en livraison" },
-      {
-        name: "description",
-        content:
-          "Consultez la carte du restaurant et commandez en ligne, à emporter ou en livraison. Prix en FDJ.",
-      },
-      { property: "og:title", content: "Boutique en ligne du restaurant — Speedy Menu Pro" },
-      {
-        property: "og:description",
-        content: "Commandez en ligne : retrait au restaurant ou livraison.",
-      },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-    ],
-  }),
+  head: ({ params }) => {
+    const canonical = urlCanonique(`/restaurant/${encodeURIComponent(params.slug)}`);
+    const titre = "Boutique en ligne — commande à emporter ou en livraison | Dalbo QR";
+    const description =
+      "Consultez la carte du restaurant et commandez en ligne, à emporter ou en livraison. Prix en FDJ.";
+    return {
+      meta: [
+        { title: titre },
+        { name: "description", content: description },
+        { property: "og:title", content: "Boutique en ligne du restaurant — Dalbo QR" },
+        {
+          property: "og:description",
+          content: "Commandez en ligne : retrait au restaurant ou livraison.",
+        },
+        { property: "og:site_name", content: SITE_NAME },
+        { property: "og:type", content: "website" },
+        { property: "og:url", content: canonical },
+        ...OG_IMAGE_META,
+        { name: "twitter:card", content: "summary_large_image" },
+        { name: "twitter:title", content: "Boutique en ligne du restaurant — Dalbo QR" },
+        {
+          name: "twitter:description",
+          content: "Commandez en ligne : retrait au restaurant ou livraison.",
+        },
+        { name: "twitter:image", content: OG_IMAGE_URL },
+      ],
+      links: [{ rel: "canonical", href: canonical }],
+    };
+  },
   component: Boutique,
 });
 

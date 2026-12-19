@@ -9,9 +9,9 @@ import { useEspace } from "@/lib/use-espace";
 export const Route = createFileRoute("/_authenticated/qr")({
   head: () => ({
     meta: [
-      { title: "QR codes des tables — Speedy Menu Pro" },
+      { title: "QR codes des tables — Dalbo QR" },
       { name: "description", content: "QR codes imprimables pour chaque table du restaurant." },
-      { property: "og:title", content: "QR codes des tables — Speedy Menu Pro" },
+      { property: "og:title", content: "QR codes des tables — Dalbo QR" },
       { property: "og:description", content: "Imprimez un QR code par table." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

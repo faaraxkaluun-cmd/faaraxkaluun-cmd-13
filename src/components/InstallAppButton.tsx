@@ -7,7 +7,7 @@ import { usePWAInstall } from "@/lib/use-pwa-install";
 import { cn } from "@/lib/utils";
 
 /**
- * Bouton « Télécharger l'app » pour installer Speedy Menu Pro comme application.
+ * Bouton « Télécharger l'app » pour installer Dalbo QR comme application.
  * Android/Chrome/Desktop : déclenche la boîte d'installation native (beforeinstallprompt).
  * iPhone/iPad Safari : ouvre un guide visuel « Partager → Sur l'écran d'accueil ».
  */

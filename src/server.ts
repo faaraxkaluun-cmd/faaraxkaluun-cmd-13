@@ -44,13 +44,10 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
-function resolveOrigin(request: Request): string {
-  const appUrl = process.env["APP_URL"]?.trim().replace(/\/$/, "");
-  if (appUrl) return appUrl;
-  const url = new URL(request.url);
-  const proto = request.headers.get("x-forwarded-proto") ?? url.protocol.replace(":", "");
-  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? url.host;
-  return `${proto}://${host}`;
+const CANONICAL_ORIGIN = "https://www.dalboqr.com";
+
+function resolveOrigin(_request: Request): string {
+  return CANONICAL_ORIGIN;
 }
 
 function escapeXml(value: string): string {

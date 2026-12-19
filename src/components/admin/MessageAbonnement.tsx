@@ -18,8 +18,8 @@ export function MessageAbonnement() {
       <div className="flex-1">
         <p className="font-display font-bold">Félicitations, votre abonnement est confirmé !</p>
         <p className="text-sm text-muted-foreground">
-          {r.nom} est maintenant abonné à Speedy Menu Pro. Toutes les fonctionnalités sont activées.
-          Merci de votre confiance.
+          {r.nom} est maintenant abonné à Dalbo QR. Toutes les fonctionnalités sont activées. Merci
+          de votre confiance.
         </p>
       </div>
       <button

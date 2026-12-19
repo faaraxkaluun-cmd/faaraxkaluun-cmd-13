@@ -63,7 +63,7 @@ import {
 export const Route = createFileRoute("/_authenticated/serveur")({
   head: () => ({
     meta: [
-      { title: "Vue Serveur — Commandes par table | Speedy Menu Pro" },
+      { title: "Vue Serveur — Commandes par table | Dalbo QR" },
       {
         name: "description",
         content:

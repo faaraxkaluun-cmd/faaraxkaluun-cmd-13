@@ -13,9 +13,9 @@ import { LIBELLE_ABONNEMENT, STATUTS_ABONNEMENT, slugifier } from "@/lib/abonnem
 export const Route = createFileRoute("/_authenticated/plateforme")({
   head: () => ({
     meta: [
-      { title: "Plateforme — Speedy Menu Pro" },
+      { title: "Plateforme — Dalbo QR" },
       { name: "description", content: "Tableau de bord global des restaurants abonnés." },
-      { property: "og:title", content: "Plateforme — Speedy Menu Pro" },
+      { property: "og:title", content: "Plateforme — Dalbo QR" },
       { property: "og:description", content: "Gestion des restaurants et des abonnements." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -134,9 +134,7 @@ function Plateforme() {
     <div className="mx-auto max-w-6xl space-y-6 p-4 md:p-6">
       <div>
         <h1 className="font-display text-3xl font-extrabold">Plateforme</h1>
-        <p className="text-sm text-muted-foreground">
-          Tous les restaurants abonnés à Speedy Menu Pro.
-        </p>
+        <p className="text-sm text-muted-foreground">Tous les restaurants abonnés à Dalbo QR.</p>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">

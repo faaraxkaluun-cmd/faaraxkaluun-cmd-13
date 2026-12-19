@@ -78,7 +78,7 @@ import { validerPaiementMobile } from "@/lib/paiements.functions";
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({
     meta: [
-      { title: "Administration — Commandes en temps réel | Speedy Menu Pro" },
+      { title: "Administration — Commandes en temps réel | Dalbo QR" },
       {
         name: "description",
         content:

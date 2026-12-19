@@ -126,7 +126,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
                         className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
                       >
                         <Store className="size-3.5" />
-                        <span>{espace?.restaurant?.nom ?? "Speedy Menu Pro"}</span>
+                        <span>{espace?.restaurant?.nom ?? "Dalbo QR"}</span>
                       </Link>
                     </BreadcrumbLink>
                   </BreadcrumbItem>

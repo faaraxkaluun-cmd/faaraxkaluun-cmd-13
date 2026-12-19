@@ -5,43 +5,60 @@ import { BellRing, ChefHat, QrCode, Smartphone, Users, Wallet, Check } from "luc
 import { Button } from "@/components/ui/button";
 import { InstallAppButton } from "@/components/InstallAppButton";
 import { FORMULES } from "@/lib/abonnement";
+import { OG_IMAGE_META, OG_IMAGE_URL, SITE_NAME, SITE_URL, urlCanonique } from "@/lib/seo";
+
+const TITRE_ACCUEIL = "Dalbo QR — Menu QR & Caisse pour restaurants à Djibouti";
+const DESCRIPTION_ACCUEIL =
+  "Créez le menu QR de votre restaurant en 5 minutes : commandes à table en temps réel, cuisine, caisse, tickets et paiements D-Money, Waafi, CAC Pay, SabaPay, EAB, BCI Pay ou espèces.";
+
+const DONNEES_APPLICATION = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: SITE_NAME,
+  url: SITE_URL,
+  image: OG_IMAGE_URL,
+  applicationCategory: "BusinessApplication",
+  operatingSystem: "All",
+  areaServed: "DJ",
+  inLanguage: "fr",
+  description: DESCRIPTION_ACCUEIL,
+  offers: {
+    "@type": "Offer",
+    price: "0",
+    priceCurrency: "DJF",
+  },
+};
 
 const lireContexteAccueil = createServerFn({ method: "GET" }).handler(() => ({
-  origin: (process.env["APP_URL"] ?? "").replace(/\/$/, ""),
   annee: new Date().getUTCFullYear(),
 }));
 
 export const Route = createFileRoute("/")({
   loader: () => lireContexteAccueil(),
-  head: ({ loaderData }) => {
-    const base = loaderData?.origin ?? "";
-    const imageUrl = base ? `${base}/icon-512.png` : "/icon-512.png";
+  head: () => {
+    const canonical = urlCanonique("/");
     return {
       meta: [
-        { title: "Speedy Menu Pro — Menu QR pour restaurants à Djibouti" },
-        {
-          name: "description",
-          content:
-            "Créez le menu QR de votre restaurant en 5 minutes : commandes à table en temps réel, cuisine, caisse et paiements D-Money, Waafi ou espèces.",
-        },
-        { property: "og:title", content: "Speedy Menu Pro — Menu QR pour restaurants à Djibouti" },
-        {
-          property: "og:description",
-          content:
-            "Commandes à table en temps réel, écran cuisine, caisse et paiements mobiles D-Money et Waafi. Essai gratuit.",
-        },
+        { title: TITRE_ACCUEIL },
+        { name: "description", content: DESCRIPTION_ACCUEIL },
+        { property: "og:title", content: TITRE_ACCUEIL },
+        { property: "og:description", content: DESCRIPTION_ACCUEIL },
+        { property: "og:site_name", content: SITE_NAME },
         { property: "og:type", content: "website" },
-        ...(base ? [{ property: "og:url", content: `${base}/` }] : []),
-        { property: "og:image", content: imageUrl },
+        { property: "og:url", content: canonical },
+        ...OG_IMAGE_META,
         { name: "twitter:card", content: "summary_large_image" },
-        { name: "twitter:title", content: "Speedy Menu Pro — Menu QR pour restaurants à Djibouti" },
-        {
-          name: "twitter:description",
-          content: "Commandes à table, écran cuisine, caisse et paiements mobiles. Essai gratuit.",
-        },
-        { name: "twitter:image", content: imageUrl },
+        { name: "twitter:title", content: TITRE_ACCUEIL },
+        { name: "twitter:description", content: DESCRIPTION_ACCUEIL },
+        { name: "twitter:image", content: OG_IMAGE_URL },
       ],
-      links: [...(base ? [{ rel: "canonical", href: `${base}/` }] : [])],
+      links: [{ rel: "canonical", href: canonical }],
+      scripts: [
+        {
+          type: "application/ld+json",
+          children: JSON.stringify(DONNEES_APPLICATION),
+        },
+      ],
     };
   },
   component: Accueil,
@@ -86,7 +103,7 @@ function Accueil() {
     <div className="min-h-screen bg-background">
       <header className="texture-grain relative overflow-hidden bg-sidebar text-sidebar-foreground">
         <nav className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
-          <span className="font-display text-xl font-extrabold">Speedy Menu Pro</span>
+          <span className="font-display text-xl font-extrabold">Dalbo QR</span>
           <div className="flex items-center gap-2">
             <InstallAppButton
               variant="outline"
@@ -184,7 +201,7 @@ function Accueil() {
       </main>
 
       <footer className="border-t py-8 text-center text-xs text-muted-foreground">
-        © {annee} Speedy Menu Pro — Djibouti
+        © {annee} Dalbo QR — Djibouti
       </footer>
     </div>
   );

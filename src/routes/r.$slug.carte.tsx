@@ -6,26 +6,40 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatFdj, type Categorie, type Plat } from "@/lib/menu";
+import { OG_IMAGE_META, OG_IMAGE_URL, SITE_NAME, urlCanonique } from "@/lib/seo";
 
 export const Route = createFileRoute("/r/$slug/carte")({
-  head: () => ({
-    meta: [
-      { title: "Carte imprimable par catégorie | Speedy Menu Pro" },
-      {
-        name: "description",
-        content:
-          "Version imprimable (PDF) de la carte du restaurant : entrées, plats, grillades, desserts et boissons avec prix en FDJ, pour les serveurs et les clients sur place.",
-      },
-      { property: "og:title", content: "Carte imprimable — Speedy Menu Pro" },
-      {
-        property: "og:description",
-        content:
-          "Menu complet par catégorie, prêt à imprimer ou à enregistrer en PDF. Prix en FDJ.",
-      },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
-  }),
+  head: ({ params }) => {
+    const canonical = urlCanonique(`/r/${encodeURIComponent(params.slug)}/carte`);
+    const titre = "Carte imprimable par catégorie — Dalbo QR";
+    const description =
+      "Version imprimable (PDF) de la carte du restaurant : entrées, plats, grillades, desserts et boissons avec prix en FDJ, pour les serveurs et les clients sur place.";
+    return {
+      meta: [
+        { title: titre },
+        { name: "description", content: description },
+        { property: "og:title", content: "Carte imprimable — Dalbo QR" },
+        {
+          property: "og:description",
+          content:
+            "Menu complet par catégorie, prêt à imprimer ou à enregistrer en PDF. Prix en FDJ.",
+        },
+        { property: "og:site_name", content: SITE_NAME },
+        { property: "og:type", content: "website" },
+        { property: "og:url", content: canonical },
+        ...OG_IMAGE_META,
+        { name: "twitter:card", content: "summary_large_image" },
+        { name: "twitter:title", content: "Carte imprimable — Dalbo QR" },
+        {
+          name: "twitter:description",
+          content:
+            "Menu complet par catégorie, prêt à imprimer ou à enregistrer en PDF. Prix en FDJ.",
+        },
+        { name: "twitter:image", content: OG_IMAGE_URL },
+      ],
+      links: [{ rel: "canonical", href: canonical }],
+    };
+  },
   component: CarteImprimable,
 });
 

@@ -90,7 +90,7 @@ export function AppSidebar({ sonActif = true, onToggleSon, ...props }: AppSideba
               </div>
               <div className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-display font-bold">
-                  {resto?.nom ?? (espace?.role === "SUPER_ADMIN" ? "Speedy Menu Pro" : "…")}
+                  {resto?.nom ?? (espace?.role === "SUPER_ADMIN" ? "Dalbo QR" : "…")}
                 </span>
                 <span className="truncate text-xs text-sidebar-foreground/70">
                   {resto

@@ -6,25 +6,33 @@ import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { inscrireRestaurant } from "@/lib/inscription.functions";
+import { OG_IMAGE_META, OG_IMAGE_URL, SITE_NAME, urlCanonique } from "@/lib/seo";
+
+const TITRE_INSCRIPTION = "Créer mon restaurant — Dalbo QR";
+const DESCRIPTION_INSCRIPTION =
+  "Inscrivez votre restaurant et lancez votre menu QR en quelques minutes. Essai gratuit.";
 
 export const Route = createFileRoute("/inscription")({
-  head: () => ({
-    meta: [
-      { title: "Créer mon restaurant — Speedy Menu Pro" },
-      {
-        name: "description",
-        content:
-          "Inscrivez votre restaurant et lancez votre menu QR en quelques minutes. Essai gratuit.",
-      },
-      { property: "og:title", content: "Créer mon restaurant — Speedy Menu Pro" },
-      {
-        property: "og:description",
-        content: "Menu QR, commandes en temps réel et caisse pour votre restaurant.",
-      },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-    ],
-  }),
+  head: () => {
+    const canonical = urlCanonique("/inscription");
+    return {
+      meta: [
+        { title: TITRE_INSCRIPTION },
+        { name: "description", content: DESCRIPTION_INSCRIPTION },
+        { property: "og:title", content: TITRE_INSCRIPTION },
+        { property: "og:description", content: DESCRIPTION_INSCRIPTION },
+        { property: "og:site_name", content: SITE_NAME },
+        { property: "og:type", content: "website" },
+        { property: "og:url", content: canonical },
+        ...OG_IMAGE_META,
+        { name: "twitter:card", content: "summary_large_image" },
+        { name: "twitter:title", content: TITRE_INSCRIPTION },
+        { name: "twitter:description", content: DESCRIPTION_INSCRIPTION },
+        { name: "twitter:image", content: OG_IMAGE_URL },
+      ],
+      links: [{ rel: "canonical", href: canonical }],
+    };
+  },
   component: Inscription,
 });
 
@@ -96,7 +104,7 @@ function Inscription() {
       >
         <div>
           <Link to="/" className="text-xs text-muted-foreground underline">
-            ← Speedy Menu Pro
+            ← Dalbo QR
           </Link>
           <h1 className="mt-2 font-display text-2xl font-extrabold">Créer mon restaurant</h1>
           <p className="mt-1 text-xs text-muted-foreground">Essai gratuit, sans carte bancaire.</p>

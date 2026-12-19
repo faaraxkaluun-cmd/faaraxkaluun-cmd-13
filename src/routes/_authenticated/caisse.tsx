@@ -44,9 +44,9 @@ import { validerPaiementMobile } from "@/lib/paiements.functions";
 export const Route = createFileRoute("/_authenticated/caisse")({
   head: () => ({
     meta: [
-      { title: "Caisse — Speedy Menu Pro" },
+      { title: "Caisse — Dalbo QR" },
       { name: "description", content: "Encaissement des commandes du restaurant." },
-      { property: "og:title", content: "Caisse — Speedy Menu Pro" },
+      { property: "og:title", content: "Caisse — Dalbo QR" },
       { property: "og:description", content: "Commandes à encaisser en temps réel." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

@@ -50,13 +50,9 @@ export function PWAInstallBanner() {
     <>
       <div className="fixed bottom-4 left-4 right-4 z-40 mx-auto max-w-md rounded-2xl border bg-card/95 p-3.5 text-card-foreground shadow-xl backdrop-blur supports-[backdrop-filter]:bg-card/85">
         <div className="flex items-center gap-3">
-          <img
-            src="/icon-192.png"
-            alt="Speedy Menu Pro"
-            className="size-11 shrink-0 rounded-xl border"
-          />
+          <img src="/icon-192.png" alt="Dalbo QR" className="size-11 shrink-0 rounded-xl border" />
           <div className="min-w-0 flex-1">
-            <p className="truncate font-display text-sm font-bold">Speedy Menu Pro</p>
+            <p className="truncate font-display text-sm font-bold">Dalbo QR</p>
             <p className="truncate text-xs text-muted-foreground">
               Installer l'application sur votre écran d'accueil
             </p>
