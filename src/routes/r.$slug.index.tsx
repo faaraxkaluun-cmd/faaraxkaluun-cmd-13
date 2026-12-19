@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   Minus,
@@ -15,6 +15,7 @@ import {
   ChefHat,
   Copy,
   Check,
+  Loader2,
   Printer,
   BellRing,
   Receipt,
@@ -218,6 +219,7 @@ function VueClient() {
   const [rechercheFideliteEnCours, setRechercheFideliteEnCours] = useState(false);
   const [utiliserFidelite, setUtiliserFidelite] = useState(false);
   const [envoi, setEnvoi] = useState(false);
+  const envoiEnCoursRef = useRef(false);
   const [confirmee, setConfirmee] = useState<{
     commande: Commande;
     lignes: LigneCommande[];
@@ -642,6 +644,7 @@ function VueClient() {
   }, [telClient, resto?.id, resto?.fidelite_active]);
 
   async function envoyerCommande() {
+    if (envoiEnCoursRef.current) return;
     if (ferme) {
       toast.error("Le restaurant est actuellement fermé.");
       return;
@@ -661,6 +664,7 @@ function VueClient() {
       return;
     }
     const restaurantId = resto?.id ?? "";
+    envoiEnCoursRef.current = true;
     setEnvoi(true);
     try {
       let codePromoFinal: string | null = null;
@@ -815,6 +819,7 @@ function VueClient() {
           : "Impossible d'envoyer la commande. Réessayez.",
       );
     } finally {
+      envoiEnCoursRef.current = false;
       setEnvoi(false);
     }
   }
@@ -1534,7 +1539,7 @@ function VueClient() {
               disabled={envoi || !table || ferme}
               onClick={() => void envoyerCommande()}
             >
-              <ChefHat className="size-5" />
+              {envoi ? <Loader2 className="size-5 animate-spin" /> : <ChefHat className="size-5" />}
               {ferme
                 ? t.menu.restaurantClosedBtn
                 : envoi

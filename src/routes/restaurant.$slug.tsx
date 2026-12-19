@@ -1,11 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   Bike,
   CheckCircle2,
   Clock,
   Copy,
+  Loader2,
   MapPin,
   MessageCircle,
   Minus,
@@ -88,6 +89,7 @@ function Boutique() {
   const [refPaiement, setRefPaiement] = useState("");
   const [telPaiement, setTelPaiement] = useState("");
   const [envoi, setEnvoi] = useState(false);
+  const envoiEnCoursRef = useRef(false);
   const [confirmee, setConfirmee] = useState<number | null>(null);
   const [suivi, setSuivi] = useState<{
     id: string;
@@ -198,6 +200,7 @@ function Boutique() {
 
   async function commander(e: React.FormEvent) {
     e.preventDefault();
+    if (envoiEnCoursRef.current) return;
     if (!resto || lignes.length === 0) return;
     const t = tel.replace(/\s+/g, "");
     if (!/^\+?\d{8,12}$/.test(t)) {
@@ -217,6 +220,7 @@ function Boutique() {
       );
       return;
     }
+    envoiEnCoursRef.current = true;
     setEnvoi(true);
     try {
       const nouvelId = crypto.randomUUID();
@@ -269,6 +273,7 @@ function Boutique() {
           : "";
       toast.error(msg || "La commande n'a pas pu être envoyée.");
     } finally {
+      envoiEnCoursRef.current = false;
       setEnvoi(false);
     }
   }
@@ -635,7 +640,13 @@ function Boutique() {
               className="w-full"
               disabled={envoi || ferme || lignes.length === 0}
             >
-              {envoi ? "Envoi…" : "Confirmer la commande"}
+              {envoi ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" /> Envoi en cours…
+                </>
+              ) : (
+                "Confirmer la commande"
+              )}
             </Button>
           </form>
         </aside>

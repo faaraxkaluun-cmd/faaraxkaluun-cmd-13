@@ -12,6 +12,7 @@ import {
   Printer,
   Radio,
   RefreshCw,
+  Sun,
   UtensilsCrossed,
 } from "lucide-react";
 
@@ -39,6 +40,7 @@ import {
   heureCourte,
   ilYA,
   jouerBip,
+  vibrerAlerte,
   LIBELLE_PAIEMENT,
   LIBELLE_STATUT,
   LIBELLE_STATUT_PAIEMENT,
@@ -49,6 +51,7 @@ import {
   libelleTable,
 } from "@/lib/menu";
 import { useEspace } from "@/lib/use-espace";
+import { useWakeLock } from "@/lib/use-wake-lock";
 import {
   ecrireCacheCommandes,
   ecrireCacheLignes,
@@ -95,6 +98,7 @@ function VueServeur() {
   const [tablesOuvertes, setTablesOuvertes] = useState<Record<number, boolean>>({});
   const [ticketCommande, setTicketCommande] = useState<Commande | null>(null);
   const [commandeTableCible, setCommandeTableCible] = useState<Commande | null>(null);
+  const wakeLock = useWakeLock();
   /** Derniers statuts connus, pour n'alerter qu'au passage réel en « Prête ». */
   const statutsRef = useRef<Record<string, StatutCommande>>({});
 
@@ -184,7 +188,11 @@ function VueServeur() {
   useEffect(() => {
     function versEnLigne() {
       setEnLigne(true);
-      void synchroniser();
+      if (lireFile().length > 0) {
+        void synchroniser();
+      } else {
+        void rechargerTout();
+      }
     }
     function versHorsLigne() {
       setEnLigne(false);
@@ -196,7 +204,7 @@ function VueServeur() {
       window.removeEventListener("online", versEnLigne);
       window.removeEventListener("offline", versHorsLigne);
     };
-  }, [synchroniser]);
+  }, [synchroniser, rechargerTout]);
 
   useEffect(() => {
     const channel = supabase
@@ -213,6 +221,7 @@ function VueServeur() {
           );
           void chargerLignes([commande.id]);
           jouerBip();
+          vibrerAlerte();
           toast.info(`Nouvelle commande #${commande.numero} — ${libelleTable(commande)}`, {
             description: formatFdj(commande.total_fdj),
           });
@@ -228,6 +237,7 @@ function VueServeur() {
           statutsRef.current[commande.id] = commande.statut;
           if (commande.statut === "prete" && deja !== "prete") {
             jouerBip();
+            vibrerAlerte();
             toast.success(
               `Commande #${commande.numero} PRÊTE — à remettre (${libelleTable(commande)})`,
               { duration: 15000 },
@@ -299,7 +309,16 @@ function VueServeur() {
               {t.serveur.subheading}
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            {wakeLock.active ? (
+              <span
+                title="Écran maintenu allumé"
+                aria-label="Écran maintenu allumé"
+                className="inline-flex size-7 items-center justify-center rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400"
+              >
+                <Sun className="size-3.5" />
+              </span>
+            ) : null}
             <span
               className={cn(
                 "inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium",

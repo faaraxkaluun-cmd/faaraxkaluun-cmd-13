@@ -460,6 +460,16 @@ export function jouerBip() {
   }
 }
 
+/** Vibration d'alerte sur Android (sans effet ni erreur sur iOS / navigateurs non compatibles). */
+export function vibrerAlerte() {
+  if (typeof navigator === "undefined" || typeof navigator.vibrate !== "function") return;
+  try {
+    navigator.vibrate([200, 100, 200]);
+  } catch {
+    /* vibration non supportée */
+  }
+}
+
 /** Génère un jeton secret (192 bits) utilisé pour authentifier le suivi d'une commande anonyme. */
 export function genererJetonSuivi(): string {
   if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {

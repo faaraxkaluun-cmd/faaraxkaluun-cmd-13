@@ -1,7 +1,17 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, Bell, ChefHat, CloudOff, Flame, Printer, Radio, Timer } from "lucide-react";
+import {
+  ArrowLeft,
+  Bell,
+  ChefHat,
+  CloudOff,
+  Flame,
+  Printer,
+  Radio,
+  Sun,
+  Timer,
+} from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { TicketImpression } from "@/components/TicketImpression";
@@ -14,12 +24,14 @@ import {
   jouerBip,
   LIBELLE_STATUT,
   normaliserOptionsChoisies,
+  vibrerAlerte,
   type Commande,
   type LigneCommande,
   type StatutCommande,
   libelleTable,
 } from "@/lib/menu";
 import { useEspace } from "@/lib/use-espace";
+import { useWakeLock } from "@/lib/use-wake-lock";
 import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/cuisine")({
@@ -84,23 +96,12 @@ function EcranCuisine() {
   const [enLigne, setEnLigne] = useState(true);
   const [maintenant, setMaintenant] = useState(() => Date.now());
   const [ticketCommande, setTicketCommande] = useState<Commande | null>(null);
+  const wakeLock = useWakeLock();
 
   // Chronomètres dynamiques.
   useEffect(() => {
     const id = window.setInterval(() => setMaintenant(Date.now()), 1000);
     return () => window.clearInterval(id);
-  }, []);
-
-  useEffect(() => {
-    setEnLigne(navigator.onLine);
-    const versEnLigne = () => setEnLigne(true);
-    const versHorsLigne = () => setEnLigne(false);
-    window.addEventListener("online", versEnLigne);
-    window.addEventListener("offline", versHorsLigne);
-    return () => {
-      window.removeEventListener("online", versEnLigne);
-      window.removeEventListener("offline", versHorsLigne);
-    };
   }, []);
 
   const chargerLignes = useCallback(async (commandeIds: string[]) => {
@@ -135,6 +136,21 @@ function EcranCuisine() {
   }, [recharger]);
 
   useEffect(() => {
+    setEnLigne(navigator.onLine);
+    const versEnLigne = () => {
+      setEnLigne(true);
+      void recharger();
+    };
+    const versHorsLigne = () => setEnLigne(false);
+    window.addEventListener("online", versEnLigne);
+    window.addEventListener("offline", versHorsLigne);
+    return () => {
+      window.removeEventListener("online", versEnLigne);
+      window.removeEventListener("offline", versHorsLigne);
+    };
+  }, [recharger]);
+
+  useEffect(() => {
     const channel = supabase
       .channel("commandes-cuisine")
       .on(
@@ -149,6 +165,7 @@ function EcranCuisine() {
           );
           void chargerLignes([commande.id]);
           jouerBip();
+          vibrerAlerte();
           toast.info(`Nouvelle commande #${commande.numero} — ${libelleTable(commande)}`);
         },
       )
@@ -231,7 +248,16 @@ function EcranCuisine() {
               {t.cuisine.subheading}
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            {wakeLock.active ? (
+              <span
+                title="Écran maintenu allumé"
+                aria-label="Écran maintenu allumé"
+                className="inline-flex size-7 items-center justify-center rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400"
+              >
+                <Sun className="size-3.5" />
+              </span>
+            ) : null}
             <span
               className={cn(
                 "inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium",

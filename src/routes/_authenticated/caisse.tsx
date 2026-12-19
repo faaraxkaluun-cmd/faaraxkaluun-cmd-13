@@ -6,10 +6,13 @@ import {
   ArrowRightLeft,
   Banknote,
   BarChart3,
+  CloudOff,
   Landmark,
   Printer,
+  Radio,
   Smartphone,
   Split,
+  Sun,
   Wallet,
 } from "lucide-react";
 
@@ -39,8 +42,10 @@ import {
   libelleTable,
 } from "@/lib/menu";
 import { useEspace } from "@/lib/use-espace";
+import { useWakeLock } from "@/lib/use-wake-lock";
 import { validerPaiementMobile } from "@/lib/paiements.functions";
 import { useI18n } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/caisse")({
   head: () => ({
@@ -77,6 +82,9 @@ function Caisse() {
   const [commandeTableCible, setCommandeTableCible] = useState<Commande | null>(null);
   const [commandeDivisionCible, setCommandeDivisionCible] = useState<Commande | null>(null);
   const [rapportsOuverts, setRapportsOuverts] = useState(false);
+  const [enLigne, setEnLigne] = useState(true);
+  const [connecte, setConnecte] = useState(false);
+  const wakeLock = useWakeLock();
 
   const chargerLignes = useCallback(async (commandeIds: string[]) => {
     if (commandeIds.length === 0) return;
@@ -91,32 +99,52 @@ function Caisse() {
     setLignes((actuel) => ({ ...actuel, ...parCommande }));
   }, []);
 
+  const charger = useCallback(async () => {
+    if (!espace) return;
+    let q = supabase
+      .from("commandes")
+      .select("*")
+      .neq("statut", "annulee")
+      .order("numero", { ascending: false })
+      .limit(200);
+    if (restoId) q = q.eq("restaurant_id", restoId);
+    const { data, error } = await q;
+    if (error) return;
+    const liste = (data as Commande[]) ?? [];
+    const aPayer = liste.filter((c) => c.statut_paiement !== "paye");
+    const debut = new Date();
+    debut.setHours(0, 0, 0, 0);
+    const payeesAuj = liste.filter(
+      (c) => c.statut_paiement === "paye" && new Date(c.created_at) >= debut,
+    );
+    setCommandes(aPayer);
+    setCommandesPayees(payeesAuj);
+    const partielAuj = aPayer
+      .filter((c) => new Date(c.created_at) >= debut)
+      .reduce((s, c) => s + Math.min(c.total_fdj, c.montant_paye_fdj ?? 0), 0);
+    setPayeesJour(payeesAuj.reduce((s, c) => s + c.total_fdj, 0) + partielAuj);
+    await chargerLignes([...aPayer, ...payeesAuj].map((c) => c.id));
+  }, [espace, restoId, chargerLignes]);
+
+  useEffect(() => {
+    setEnLigne(navigator.onLine);
+    const versEnLigne = () => {
+      setEnLigne(true);
+      void charger();
+    };
+    const versHorsLigne = () => {
+      setEnLigne(false);
+    };
+    window.addEventListener("online", versEnLigne);
+    window.addEventListener("offline", versHorsLigne);
+    return () => {
+      window.removeEventListener("online", versEnLigne);
+      window.removeEventListener("offline", versHorsLigne);
+    };
+  }, [charger]);
+
   useEffect(() => {
     if (!espace) return;
-    const charger = async () => {
-      let q = supabase
-        .from("commandes")
-        .select("*")
-        .neq("statut", "annulee")
-        .order("numero", { ascending: false })
-        .limit(200);
-      if (restoId) q = q.eq("restaurant_id", restoId);
-      const { data } = await q;
-      const liste = (data as Commande[]) ?? [];
-      const aPayer = liste.filter((c) => c.statut_paiement !== "paye");
-      const debut = new Date();
-      debut.setHours(0, 0, 0, 0);
-      const payeesAuj = liste.filter(
-        (c) => c.statut_paiement === "paye" && new Date(c.created_at) >= debut,
-      );
-      setCommandes(aPayer);
-      setCommandesPayees(payeesAuj);
-      const partielAuj = aPayer
-        .filter((c) => new Date(c.created_at) >= debut)
-        .reduce((s, c) => s + Math.min(c.total_fdj, c.montant_paye_fdj ?? 0), 0);
-      setPayeesJour(payeesAuj.reduce((s, c) => s + c.total_fdj, 0) + partielAuj);
-      await chargerLignes([...aPayer, ...payeesAuj].map((c) => c.id));
-    };
     void charger();
     const ch = supabase
       .channel("caisse")
@@ -147,11 +175,11 @@ function Caisse() {
           });
         },
       )
-      .subscribe();
+      .subscribe((statut) => setConnecte(statut === "SUBSCRIBED"));
     return () => {
       void supabase.removeChannel(ch);
     };
-  }, [espace, restoId, chargerLignes]);
+  }, [espace, restoId, charger]);
 
   const aEncaisser = useMemo(
     () =>
@@ -163,6 +191,10 @@ function Caisse() {
   );
 
   async function encaisser(c: Commande, mode: ModePaiement) {
+    if (!navigator.onLine || !enLigne) {
+      toast.error("Connexion perdue — vérifiez le réseau avant d'encaisser.");
+      return;
+    }
     const verifieAt = new Date().toISOString();
     const dejaPaye = Math.min(c.total_fdj, c.montant_paye_fdj ?? 0);
     const reste = Math.max(0, c.total_fdj - dejaPaye);
@@ -270,16 +302,49 @@ function Caisse() {
           <h1 className="font-display text-3xl font-extrabold">{t.caisse.heading}</h1>
           <p className="text-sm text-muted-foreground">{t.caisse.subheading}</p>
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-[42px] rounded-full px-4 active:scale-[0.98]"
-          onClick={() => setRapportsOuverts(true)}
-        >
-          <BarChart3 className="size-4 text-primary" />
-          {t.caisse.reports}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {wakeLock.active ? (
+            <span
+              title="Écran maintenu allumé"
+              aria-label="Écran maintenu allumé"
+              className="inline-flex size-7 items-center justify-center rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400"
+            >
+              <Sun className="size-3.5" />
+            </span>
+          ) : null}
+          <span
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium",
+              !enLigne
+                ? "bg-destructive/10 text-destructive"
+                : connecte
+                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                  : "bg-muted text-muted-foreground",
+            )}
+          >
+            {enLigne ? <Radio className="size-3.5" /> : <CloudOff className="size-3.5" />}
+            {!enLigne ? t.common.offline : connecte ? t.common.liveActive : t.common.connecting}
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-[42px] rounded-full px-4 active:scale-[0.98]"
+            onClick={() => setRapportsOuverts(true)}
+          >
+            <BarChart3 className="size-4 text-primary" />
+            {t.caisse.reports}
+          </Button>
+        </div>
       </div>
+      {!enLigne ? (
+        <div
+          role="alert"
+          className="flex items-center gap-3 rounded-2xl border-2 border-destructive bg-destructive px-4 py-3 text-sm font-bold text-destructive-foreground shadow-sm"
+        >
+          <CloudOff className="size-5 shrink-0" />
+          <span>Connexion perdue — vérifiez le réseau avant d'encaisser</span>
+        </div>
+      ) : null}
       <BandeauAppelsServeur restaurantId={restoId} channelSuffix="caisse" />
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-3xl border bg-card p-5 shadow-sm">
@@ -398,6 +463,7 @@ function Caisse() {
                       type="button"
                       size="sm"
                       variant="outline"
+                      disabled={!enLigne}
                       className="min-h-[40px] rounded-full active:scale-[0.98]"
                       onClick={() => setCommandeTableCible(c)}
                     >
@@ -407,6 +473,7 @@ function Caisse() {
                       type="button"
                       size="sm"
                       variant="outline"
+                      disabled={!enLigne}
                       className="min-h-[40px] rounded-full border-primary/40 text-primary hover:bg-primary/10 active:scale-[0.98]"
                       onClick={() => setCommandeDivisionCible(c)}
                     >
@@ -420,6 +487,7 @@ function Caisse() {
                         <Button
                           key={m}
                           size="sm"
+                          disabled={!enLigne}
                           className="min-h-[40px] active:scale-[0.98]"
                           variant={m === c.mode_paiement ? "default" : "outline"}
                           onClick={() => void encaisser(c, m)}

@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { heureCourte, ilYA, jouerBip, type AppelServeur } from "@/lib/menu";
+import { heureCourte, ilYA, jouerBip, vibrerAlerte, type AppelServeur } from "@/lib/menu";
 
 export function BandeauAppelsServeur({
   restaurantId,
@@ -36,6 +36,13 @@ export function BandeauAppelsServeur({
 
   useEffect(() => {
     void charger();
+    const versEnLigne = () => {
+      void charger();
+    };
+    window.addEventListener("online", versEnLigne);
+    return () => {
+      window.removeEventListener("online", versEnLigne);
+    };
   }, [charger]);
 
   useEffect(() => {
@@ -63,6 +70,7 @@ export function BandeauAppelsServeur({
               actuel.some((a) => a.id === nouveau.id) ? actuel : [...actuel, nouveau],
             );
             jouerBip();
+            vibrerAlerte();
             toast.warning(
               nouveau.type === "addition"
                 ? `Table ${nouveau.numero_table} demande l'addition`
