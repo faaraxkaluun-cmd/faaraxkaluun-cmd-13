@@ -22,6 +22,7 @@ import { ModalChangerTable } from "@/components/ModalChangerTable";
 import { ModalDiviserAddition } from "@/components/ModalDiviserAddition";
 import { RapportsFinanciers } from "@/components/admin/RapportsFinanciers";
 import { BandeauAppelsServeur } from "@/components/BandeauAppelsServeur";
+import { BadgeTypeCommande, BlocContactClient } from "@/components/InfoCommandeDistance";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -32,6 +33,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  estCommandeDistance,
   formatFdj,
   LIBELLE_PAIEMENT,
   MODES_PAIEMENT_ORDRE,
@@ -384,9 +386,13 @@ function Caisse() {
               >
                 <div className="flex flex-wrap items-center gap-3">
                   <div className="min-w-0 flex-1">
-                    <p className="font-display text-lg font-bold">
-                      N° {c.numero} · {libelleTable(c)}
-                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-display text-lg font-bold">
+                        N° {c.numero}
+                        {!estCommandeDistance(c) ? ` · ${libelleTable(c)}` : ""}
+                      </p>
+                      <BadgeTypeCommande commande={c} />
+                    </div>
                     <p className="text-xs text-muted-foreground">
                       {new Date(c.created_at).toLocaleTimeString("fr-FR", {
                         hour: "2-digit",
@@ -395,6 +401,7 @@ function Caisse() {
                       · {LIBELLE_PAIEMENT[c.mode_paiement]}
                       {c.reference_paiement ? ` · ${c.reference_paiement}` : ""}
                     </p>
+                    <BlocContactClient commande={c} />
                     {dejaPaye > 0 ? (
                       <p className="mt-1 text-xs font-semibold">
                         <span className="text-success">
@@ -459,16 +466,18 @@ function Caisse() {
                     >
                       <Printer className="size-4" /> {t.common.printTicket}
                     </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={!enLigne}
-                      className="min-h-[40px] rounded-full active:scale-[0.98]"
-                      onClick={() => setCommandeTableCible(c)}
-                    >
-                      <ArrowRightLeft className="size-4" /> {t.caisse.changeTable}
-                    </Button>
+                    {!estCommandeDistance(c) ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={!enLigne}
+                        className="min-h-[40px] rounded-full active:scale-[0.98]"
+                        onClick={() => setCommandeTableCible(c)}
+                      >
+                        <ArrowRightLeft className="size-4" /> {t.caisse.changeTable}
+                      </Button>
+                    ) : null}
                     <Button
                       type="button"
                       size="sm"
@@ -516,9 +525,13 @@ function Caisse() {
                 <div key={c.id} className="rounded-2xl border bg-card/70 p-3.5">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="min-w-0 flex-1">
-                      <p className="font-semibold">
-                        N° {c.numero} · {libelleTable(c)}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-semibold">
+                          N° {c.numero}
+                          {!estCommandeDistance(c) ? ` · ${libelleTable(c)}` : ""}
+                        </p>
+                        <BadgeTypeCommande commande={c} />
+                      </div>
                       <p className="text-xs text-muted-foreground">
                         {new Date(c.created_at).toLocaleTimeString("fr-FR", {
                           hour: "2-digit",
@@ -526,6 +539,7 @@ function Caisse() {
                         })}{" "}
                         · {LIBELLE_PAIEMENT[c.mode_paiement]}
                       </p>
+                      <BlocContactClient commande={c} />
                       {cmdLignes.length > 0 ? (
                         <ul className="mt-1.5 space-y-0.5 text-xs text-muted-foreground">
                           {cmdLignes.map((l) => {

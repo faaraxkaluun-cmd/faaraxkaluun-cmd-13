@@ -311,6 +311,19 @@ function ContenuTicket({
           <p className="mt-1 text-[11px] font-semibold">
             {dateCourteLocale(commande.created_at)} à {heureCourte(commande.created_at)}
           </p>
+          {commande.nom_client || commande.telephone_client || commande.adresse_livraison ? (
+            <div className="mt-2 border-t border-dotted border-black/50 pt-1.5 text-left text-[11px]">
+              {commande.nom_client ? (
+                <p className="font-bold">Client : {commande.nom_client}</p>
+              ) : null}
+              {commande.telephone_client ? (
+                <p className="font-bold">Tél : {commande.telephone_client}</p>
+              ) : null}
+              {commande.adresse_livraison ? (
+                <p className="break-words font-semibold">Adresse : {commande.adresse_livraison}</p>
+              ) : null}
+            </div>
+          ) : null}
         </div>
 
         <div className="border-y-2 border-dashed border-black py-2.5">
@@ -390,6 +403,9 @@ function ContenuTicket({
           <span>Heure : {heureCourte(commande.created_at)}</span>
         </div>
         {commande.nom_client ? <p className="mt-0.5">Client : {commande.nom_client}</p> : null}
+        {commande.telephone_client ? (
+          <p className="mt-0.5 font-semibold">Tél client : {commande.telephone_client}</p>
+        ) : null}
         {commande.adresse_livraison ? (
           <p className="mt-0.5 break-words">Adresse : {commande.adresse_livraison}</p>
         ) : null}

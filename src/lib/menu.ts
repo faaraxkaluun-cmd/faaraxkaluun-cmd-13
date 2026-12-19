@@ -182,11 +182,30 @@ export type EtatFideliteClient = {
 
 export type TypeCommande = "sur_place" | "retrait" | "livraison";
 
-/** « Table 5 », « À emporter » ou « Livraison » selon le type de commande. */
+/** Indique si une commande est à distance (livraison, retrait ou table 0). */
+export function estCommandeDistance(c: Pick<Commande, "numero_table" | "type_commande">): boolean {
+  return c.type_commande === "livraison" || c.type_commande === "retrait" || c.numero_table === 0;
+}
+
+/** « Table 5 », « RETRAIT » ou « LIVRAISON » selon le type de commande (jamais « Table 0 »). */
 export function libelleTable(c: Pick<Commande, "numero_table" | "type_commande">): string {
-  if (c.type_commande === "livraison") return "Livraison";
-  if (c.type_commande === "retrait") return "À emporter";
+  if (c.type_commande === "livraison") return "LIVRAISON";
+  if (c.type_commande === "retrait") return "RETRAIT";
+  if (c.numero_table === 0) return "RETRAIT / À EMPORTER";
   return `Table ${c.numero_table}`;
+}
+
+/** Construit un lien WhatsApp wa.me propre (ajoute l'indicatif Djibouti +253 si numéro local à 8 chiffres). */
+export function lienWhatsAppClient(
+  telephone: string | null | undefined,
+  message?: string,
+): string | null {
+  if (!telephone) return null;
+  const chiffres = telephone.replace(/\D/g, "");
+  if (chiffres.length < 8) return null;
+  const numeroIntl = chiffres.length === 8 ? `253${chiffres}` : chiffres;
+  const base = `https://wa.me/${numeroIntl}`;
+  return message ? `${base}?text=${encodeURIComponent(message)}` : base;
 }
 
 export type Restaurant = {

@@ -15,11 +15,13 @@ import {
 
 import { supabase } from "@/integrations/supabase/client";
 import { TicketImpression } from "@/components/TicketImpression";
+import { BadgeTypeCommande, BlocContactClient } from "@/components/InfoCommandeDistance";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import {
+  estCommandeDistance,
   heureCourte,
   jouerBip,
   LIBELLE_STATUT,
@@ -426,8 +428,15 @@ function CarteCuisine({
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="font-display text-2xl font-extrabold leading-none">#{commande.numero}</p>
-          <p className="mt-1 font-display text-lg font-bold">{libelleTable(commande)}</p>
-          <p className="text-xs text-muted-foreground">
+          {estCommandeDistance(commande) ? (
+            <div className="mt-1.5">
+              <BadgeTypeCommande commande={commande} />
+            </div>
+          ) : (
+            <p className="mt-1 font-display text-lg font-bold">{libelleTable(commande)}</p>
+          )}
+          <BlocContactClient commande={commande} compact />
+          <p className="mt-0.5 text-xs text-muted-foreground">
             Commandée à {heureCourte(commande.created_at)}
           </p>
         </div>

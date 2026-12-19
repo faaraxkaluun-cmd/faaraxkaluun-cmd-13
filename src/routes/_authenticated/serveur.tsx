@@ -12,6 +12,7 @@ import {
   Printer,
   Radio,
   RefreshCw,
+  ShoppingBag,
   Sun,
   UtensilsCrossed,
 } from "lucide-react";
@@ -20,6 +21,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { TicketImpression } from "@/components/TicketImpression";
 import { ModalChangerTable } from "@/components/ModalChangerTable";
 import { BandeauAppelsServeur } from "@/components/BandeauAppelsServeur";
+import { BadgeTypeCommande, BlocContactClient } from "@/components/InfoCommandeDistance";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -36,6 +38,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import {
+  estCommandeDistance,
   formatFdj,
   heureCourte,
   ilYA,
@@ -421,11 +424,15 @@ function VueServeur() {
                   >
                     <span className="flex items-center gap-3">
                       <span className="grid size-12 place-items-center rounded-2xl bg-sidebar text-sidebar-primary">
-                        <span className="font-display text-lg font-bold">{table}</span>
+                        {table === 0 ? (
+                          <ShoppingBag className="size-5" />
+                        ) : (
+                          <span className="font-display text-lg font-bold">{table}</span>
+                        )}
                       </span>
                       <span>
                         <span className="block font-display text-lg font-bold">
-                          {table === 0 ? "Commandes en ligne" : `Table ${table}`}
+                          {table === 0 ? "Livraison & Retrait" : `Table ${table}`}
                         </span>
                         <span className="block text-xs text-muted-foreground">
                           {activesTable.length} active{activesTable.length > 1 ? "s" : ""} ·{" "}
@@ -522,35 +529,41 @@ function CarteCommandeServeur({
       )}
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="grid min-w-12 place-items-center rounded-xl bg-sidebar px-2 py-2 text-sidebar-primary">
-            <span className="text-[10px] uppercase tracking-widest opacity-70">N°</span>
-            <span className="font-display text-lg font-bold leading-none">{commande.numero}</span>
-          </div>
-          <div>
-            <p className="text-xs text-muted-foreground">
-              {heureCourte(commande.created_at)} · {ilYA(commande.created_at)}
-            </p>
-            <div className="mt-1 flex flex-wrap gap-1.5">
-              <Badge
-                variant={annulee ? "destructive" : servie ? "secondary" : "default"}
-                className="rounded-full text-[10px]"
-              >
-                {LIBELLE_STATUT[commande.statut]}
-              </Badge>
-              <Badge
-                variant="outline"
-                className={cn(
-                  "rounded-full text-[10px]",
-                  commande.statut_paiement === "paye"
-                    ? "border-success/50 text-success"
-                    : "border-warning/60 text-warning",
-                )}
-              >
-                {LIBELLE_STATUT_PAIEMENT[commande.statut_paiement]}
-              </Badge>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start gap-3">
+            <div className="grid min-w-12 place-items-center rounded-xl bg-sidebar px-2 py-2 text-sidebar-primary">
+              <span className="text-[10px] uppercase tracking-widest opacity-70">N°</span>
+              <span className="font-display text-lg font-bold leading-none">{commande.numero}</span>
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {estCommandeDistance(commande) ? <BadgeTypeCommande commande={commande} /> : null}
+                <p className="text-xs text-muted-foreground">
+                  {heureCourte(commande.created_at)} · {ilYA(commande.created_at)}
+                </p>
+              </div>
+              <div className="mt-1 flex flex-wrap gap-1.5">
+                <Badge
+                  variant={annulee ? "destructive" : servie ? "secondary" : "default"}
+                  className="rounded-full text-[10px]"
+                >
+                  {LIBELLE_STATUT[commande.statut]}
+                </Badge>
+                <Badge
+                  variant="outline"
+                  className={cn(
+                    "rounded-full text-[10px]",
+                    commande.statut_paiement === "paye"
+                      ? "border-success/50 text-success"
+                      : "border-warning/60 text-warning",
+                  )}
+                >
+                  {LIBELLE_STATUT_PAIEMENT[commande.statut_paiement]}
+                </Badge>
+              </div>
             </div>
           </div>
+          <BlocContactClient commande={commande} />
         </div>
         <div className="text-right">
           <p className={cn("font-display text-xl font-bold", annulee && "line-through")}>
@@ -600,7 +613,7 @@ function CarteCommandeServeur({
         >
           <Printer className="size-4" /> Imprimer ticket
         </Button>
-        {commande.statut_paiement !== "paye" && !annulee ? (
+        {commande.statut_paiement !== "paye" && !annulee && !estCommandeDistance(commande) ? (
           <Button
             type="button"
             variant="outline"
