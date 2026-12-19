@@ -1,4 +1,4 @@
-const CACHE_NAME = "speedy-menu-pro-v1";
+const CACHE_NAME = "dalbo-qr-v2";
 const CORE_ASSETS = [
   "/manifest.webmanifest",
   "/icon-192.png",

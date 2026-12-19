@@ -13,6 +13,19 @@ export default defineConfig({
       port: 3000,
       allowedHosts: true,
     },
+    optimizeDeps: {
+      include: [
+        "@tanstack/react-router",
+        "@tanstack/react-query",
+        "@supabase/supabase-js",
+        "lucide-react",
+        "sonner",
+        "clsx",
+        "tailwind-merge",
+        "class-variance-authority",
+        "zod",
+      ],
+    },
   },
   nitro: {
     preset: process.env["VERCEL"] ? "vercel" : "node-server",
