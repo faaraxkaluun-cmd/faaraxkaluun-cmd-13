@@ -59,6 +59,7 @@ import {
   lireFile,
   type ChampsMaj,
 } from "@/lib/offline-queue";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/serveur")({
   head: () => ({
@@ -83,6 +84,7 @@ export const Route = createFileRoute("/_authenticated/serveur")({
 
 function VueServeur() {
   const espace = useEspace();
+  const { t } = useI18n();
   const [commandes, setCommandes] = useState<Commande[]>([]);
   const [lignes, setLignes] = useState<Record<string, LigneCommande[]>>({});
   const [chargement, setChargement] = useState(true);
@@ -290,11 +292,11 @@ function VueServeur() {
       <div className="border-b bg-card/50 px-4 py-4 md:px-6">
         <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="font-display text-2xl font-bold tracking-tight text-foreground">
-              Service en Salle & Tables
+            <h1 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+              {t.serveur.heading}
             </h1>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Prise de commande mobile, encaissements et service à table
+            <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
+              {t.serveur.subheading}
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -309,7 +311,7 @@ function VueServeur() {
               )}
             >
               {enLigne ? <Radio className="size-3.5" /> : <CloudOff className="size-3.5" />}
-              {!enLigne ? "Hors ligne" : connecte ? "Temps réel actif" : "Connexion…"}
+              {!enLigne ? t.common.offline : connecte ? t.common.liveActive : t.common.connecting}
             </span>
           </div>
         </div>
@@ -353,19 +355,23 @@ function VueServeur() {
         ) : null}
 
         <section className="grid grid-cols-2 gap-3">
-          <div className="rounded-3xl border bg-card p-4 shadow-sm">
+          <div className="rounded-3xl border bg-card p-5 shadow-sm">
             <div className="flex items-center gap-2 text-muted-foreground">
               <Clock className="size-4" />
-              <span className="text-xs font-medium">Commandes actives</span>
+              <span className="text-xs font-medium">{t.admin.activeOrders}</span>
             </div>
-            <p className="mt-2 font-display text-2xl font-bold">{commandesActives.length}</p>
+            <p className="mt-2 font-display text-3xl font-extrabold tabular-nums">
+              {commandesActives.length}
+            </p>
           </div>
-          <div className="rounded-3xl border bg-card p-4 shadow-sm">
+          <div className="rounded-3xl border bg-card p-5 shadow-sm">
             <div className="flex items-center gap-2 text-muted-foreground">
               <UtensilsCrossed className="size-4" />
-              <span className="text-xs font-medium">Tables concernées</span>
+              <span className="text-xs font-medium">{t.common.table}</span>
             </div>
-            <p className="mt-2 font-display text-2xl font-bold">{parTable.length}</p>
+            <p className="mt-2 font-display text-3xl font-extrabold tabular-nums">
+              {parTable.length}
+            </p>
           </div>
         </section>
 
@@ -377,7 +383,7 @@ function VueServeur() {
           </div>
         ) : parTable.length === 0 ? (
           <p className="rounded-3xl border border-dashed py-16 text-center text-sm text-muted-foreground">
-            Aucune commande enregistrée.
+            {t.serveur.empty}
           </p>
         ) : (
           <section className="space-y-4">

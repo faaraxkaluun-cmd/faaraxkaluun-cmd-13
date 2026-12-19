@@ -20,6 +20,7 @@ import {
   libelleTable,
 } from "@/lib/menu";
 import { useEspace } from "@/lib/use-espace";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/cuisine")({
   head: () => ({
@@ -75,6 +76,7 @@ function chrono(iso: string, maintenant: number) {
 
 function EcranCuisine() {
   const espace = useEspace();
+  const { t } = useI18n();
   const [commandes, setCommandes] = useState<Commande[]>([]);
   const [lignes, setLignes] = useState<Record<string, LigneCommande[]>>({});
   const [chargement, setChargement] = useState(true);
@@ -223,10 +225,10 @@ function EcranCuisine() {
         <div className="mx-auto flex max-w-[1800px] flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="font-display text-2xl font-extrabold tracking-tight text-foreground md:text-3xl">
-              🍳 Écran Cuisine (KDS)
+              {t.cuisine.heading}
             </h1>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Pilotage des tickets en direct : nouvelles commandes, préparation et plats prêts
+            <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
+              {t.cuisine.subheading}
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -241,7 +243,7 @@ function EcranCuisine() {
               )}
             >
               {enLigne ? <Radio className="size-3.5" /> : <CloudOff className="size-3.5" />}
-              {!enLigne ? "Hors ligne" : connecte ? "Temps réel actif" : "Connexion…"}
+              {!enLigne ? t.common.offline : connecte ? t.common.liveActive : t.common.connecting}
             </span>
           </div>
         </div>
@@ -251,19 +253,19 @@ function EcranCuisine() {
         <section className="grid gap-4 sm:grid-cols-3">
           <Compteur
             icone={<Bell className="size-5" />}
-            libelle="Nouvelles commandes"
+            libelle={t.cuisine.newOrders}
             valeur={parStatut.nouvelle.length}
             classe="border-primary/40 bg-primary/10 text-primary"
           />
           <Compteur
             icone={<Flame className="size-5" />}
-            libelle="En préparation"
+            libelle={t.cuisine.preparing}
             valeur={parStatut.en_preparation.length}
             classe="border-warning/40 bg-warning/10 text-warning"
           />
           <Compteur
             icone={<ChefHat className="size-5" />}
-            libelle="Prêtes"
+            libelle={t.cuisine.ready}
             valeur={parStatut.prete.length}
             classe="border-success/40 bg-success/10 text-success"
           />
@@ -279,6 +281,12 @@ function EcranCuisine() {
           <div className="grid gap-4 lg:grid-cols-3">
             {COLONNES.map((colonne) => {
               const liste = parStatut[colonne.statut];
+              const titreColonne =
+                colonne.statut === "nouvelle"
+                  ? t.cuisine.newOrders
+                  : colonne.statut === "en_preparation"
+                    ? t.cuisine.preparing
+                    : t.cuisine.ready;
               return (
                 <section
                   key={colonne.statut}
@@ -291,16 +299,16 @@ function EcranCuisine() {
                         colonne.accent,
                       )}
                     >
-                      {colonne.titre}
+                      {titreColonne}
                     </h2>
-                    <span className="grid size-9 place-items-center rounded-full bg-secondary font-display text-base font-bold">
+                    <span className="grid size-9 place-items-center rounded-full bg-secondary font-display text-base font-bold tabular-nums">
                       {liste.length}
                     </span>
                   </div>
                   <div className="space-y-3">
                     {liste.length === 0 ? (
                       <p className="rounded-2xl border border-dashed py-12 text-center text-sm text-muted-foreground">
-                        Aucune commande.
+                        {t.cuisine.emptyColumn}
                       </p>
                     ) : (
                       liste.map((commande) => (
@@ -374,6 +382,7 @@ function CarteCuisine({
   onMaj: (commande: Commande, statut: StatutCommande) => Promise<void>;
   onImprimer: (commande: Commande) => void;
 }) {
+  const { t } = useI18n();
   const minutes = minutesEcoulees(commande.created_at, maintenant);
   const alerte = minutes >= SEUIL_ROUGE ? "rouge" : minutes >= SEUIL_ORANGE ? "orange" : null;
 
@@ -464,36 +473,36 @@ function CarteCuisine({
           type="button"
           size="sm"
           variant="outline"
-          className="rounded-full text-xs"
+          className="min-h-[38px] rounded-full text-xs active:scale-[0.98]"
           onClick={() => onImprimer(commande)}
         >
-          <Printer className="size-3.5" /> Imprimer ticket
+          <Printer className="size-3.5" /> {t.common.printTicket}
         </Button>
       </div>
 
       {commande.statut === "nouvelle" ? (
         <Button
           size="lg"
-          className="mt-3 h-14 w-full rounded-2xl text-lg font-bold"
+          className="mt-3 h-14 w-full rounded-2xl text-lg font-bold active:scale-[0.98]"
           onClick={() => void onMaj(commande, "en_preparation")}
         >
-          <Flame className="size-5" /> Commencer la préparation
+          <Flame className="size-5" /> {t.cuisine.startBtn}
         </Button>
       ) : null}
 
       {commande.statut === "en_preparation" ? (
         <Button
           size="lg"
-          className="mt-3 h-14 w-full rounded-2xl bg-success text-lg font-bold text-success-foreground hover:bg-success/90"
+          className="mt-3 h-14 w-full rounded-2xl bg-success text-lg font-bold text-success-foreground hover:bg-success/90 active:scale-[0.98]"
           onClick={() => void onMaj(commande, "prete")}
         >
-          <ChefHat className="size-5" /> Marquer comme prête
+          <ChefHat className="size-5" /> {t.cuisine.readyBtn}
         </Button>
       ) : null}
 
       {commande.statut === "prete" ? (
         <p className="mt-3 rounded-2xl bg-success/15 p-3 text-center text-base font-bold text-success">
-          Prête — en attente du serveur
+          {t.cuisine.ready}
         </p>
       ) : null}
     </article>

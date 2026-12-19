@@ -34,6 +34,7 @@ import {
 } from "@/lib/abonnement";
 import { formatFdj, LIBELLE_PAIEMENT, MODES_PAIEMENT_ORDRE, type ModePaiement } from "@/lib/menu";
 import { useEspace } from "@/lib/use-espace";
+import { useI18n } from "@/lib/i18n";
 
 type DemandeAbonnement = {
   id: string;
@@ -62,6 +63,7 @@ type RestoAbonnement = {
 
 export function GestionAbonnement() {
   const espace = useEspace();
+  const { t: i18n } = useI18n();
   const [resto, setResto] = useState<RestoAbonnement | null>(null);
   const [demandes, setDemandes] = useState<DemandeAbonnement[]>([]);
   const [chargement, setChargement] = useState(true);
@@ -219,7 +221,7 @@ export function GestionAbonnement() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Abonnement actuel
+              {i18n.abonnement.currentTitle}
             </p>
             <h2 className="mt-1 font-display text-2xl font-extrabold">
               {LIBELLE_FORFAIT[resto.forfait] ?? resto.forfait}
@@ -232,11 +234,11 @@ export function GestionAbonnement() {
         </div>
         <dl className="mt-4 grid gap-3 border-t pt-4 text-sm sm:grid-cols-3">
           <div>
-            <dt className="text-xs text-muted-foreground">Forfait</dt>
+            <dt className="text-xs text-muted-foreground">{i18n.abonnement.plan}</dt>
             <dd className="font-semibold">{LIBELLE_FORFAIT[resto.forfait] ?? resto.forfait}</dd>
           </div>
           <div>
-            <dt className="text-xs text-muted-foreground">Cycle</dt>
+            <dt className="text-xs text-muted-foreground">{i18n.abonnement.cycle}</dt>
             <dd className="font-semibold">
               {resto.cycle_abonnement
                 ? (LIBELLE_CYCLE[resto.cycle_abonnement] ?? resto.cycle_abonnement)
@@ -244,7 +246,7 @@ export function GestionAbonnement() {
             </dd>
           </div>
           <div>
-            <dt className="text-xs text-muted-foreground">Date d'expiration</dt>
+            <dt className="text-xs text-muted-foreground">{i18n.abonnement.expiry}</dt>
             <dd className="font-semibold">{formaterDateExpiration(resto.abonnement_expire_le)}</dd>
           </div>
         </dl>
@@ -258,21 +260,18 @@ export function GestionAbonnement() {
             <div className="min-w-0 flex-1 space-y-3">
               <div>
                 <h3 className="font-display text-lg font-bold text-foreground">
-                  Demande enregistrée avec succès !
+                  {i18n.abonnement.successTitle}
                 </h3>
-                <p className="text-sm text-muted-foreground">
-                  {lienWhatsAppPret.resume} — cliquez sur le bouton vert ci-dessous pour envoyer
-                  votre message pré-rempli et joindre la capture d'écran de votre reçu sur WhatsApp.
-                </p>
+                <p className="text-sm text-muted-foreground">{lienWhatsAppPret.resume}</p>
               </div>
               <a
                 href={lienWhatsAppPret.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[#16A34A] px-5 py-4 text-base font-bold text-white shadow-md transition-colors hover:bg-[#15803D] sm:w-auto"
+                className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-[#16A34A] px-5 py-3.5 text-base font-bold text-white shadow-md transition-all duration-200 hover:bg-[#15803D] active:scale-[0.98] sm:w-auto"
               >
                 <MessageCircle className="size-5" />
-                Envoyer mon reçu sur WhatsApp ({NUMERO_PAIEMENT_DALBO_QR})
+                {i18n.abonnement.whatsappBtn} <span dir="ltr">({NUMERO_PAIEMENT_DALBO_QR})</span>
               </a>
             </div>
           </div>
@@ -283,44 +282,42 @@ export function GestionAbonnement() {
       <form onSubmit={soumettreDemande} className="space-y-6 rounded-3xl border bg-card p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="font-display text-xl font-bold">
-              Souscrire ou renouveler mon abonnement
-            </h3>
+            <h3 className="font-display text-xl font-bold">{i18n.abonnement.subscribeTitle}</h3>
             <p className="text-xs text-muted-foreground">
-              Validation rapide par l'équipe Dalbo QR après réception du reçu sur WhatsApp (
-              {WHATSAPP_DALBO_QR_AFFICHE}).
+              {i18n.abonnement.subscribeSubtitle}{" "}
+              <span dir="ltr">({WHATSAPP_DALBO_QR_AFFICHE})</span>.
             </p>
           </div>
           <div
             role="group"
-            aria-label="Choisir le cycle"
+            aria-label={i18n.abonnement.cycle}
             className="inline-flex items-center rounded-full border bg-muted p-1"
           >
             <button
               type="button"
               onClick={() => setCycle("mensuel")}
               className={cn(
-                "rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors",
+                "min-h-[38px] rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all duration-200",
                 cycle === "mensuel"
                   ? "bg-background text-foreground shadow-sm"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              Mensuel
+              {i18n.common.monthly}
             </button>
             <button
               type="button"
               onClick={() => setCycle("annuel")}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors",
+                "inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all duration-200",
                 cycle === "annuel"
                   ? "bg-background text-foreground shadow-sm"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              Annuel
+              {i18n.common.annual}
               <span className="rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
-                -2 mois
+                {i18n.common.twoMonthsFree}
               </span>
             </button>
           </div>
@@ -380,7 +377,7 @@ export function GestionAbonnement() {
         {/* Mode de paiement */}
         <div className="space-y-2">
           <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            Mode de paiement
+            {i18n.abonnement.paymentModeLabel}
           </Label>
           <div className="flex flex-wrap gap-2">
             {MODES_PAIEMENT_ORDRE.map((mode) => (
@@ -389,9 +386,9 @@ export function GestionAbonnement() {
                 type="button"
                 onClick={() => setModePaiement(mode)}
                 className={cn(
-                  "rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors",
+                  "min-h-[40px] rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all duration-200 active:scale-[0.98]",
                   modePaiement === mode
-                    ? "border-primary bg-primary text-primary-foreground"
+                    ? "border-primary bg-primary text-primary-foreground shadow-sm"
                     : "bg-background hover:bg-secondary",
                 )}
               >
@@ -406,21 +403,27 @@ export function GestionAbonnement() {
           <div className="space-y-0.5">
             <p className="text-xs font-medium text-muted-foreground">
               {estEspeces
-                ? "Paiement en espèces — contactez-nous sur WhatsApp pour convenir de la remise"
-                : `Numéro officiel Dalbo QR (${LIBELLE_PAIEMENT[modePaiement]})`}
+                ? i18n.abonnement.cashNumberLabel
+                : `${i18n.abonnement.officialNumberLabel} (${LIBELLE_PAIEMENT[modePaiement]})`}
             </p>
-            <p className="font-mono text-2xl font-extrabold tracking-wider">
+            <p className="font-mono text-2xl font-extrabold tracking-wider" dir="ltr">
               {NUMERO_PAIEMENT_DALBO_QR}
             </p>
             <p className="text-xs text-muted-foreground">
-              Montant exact à régler :{" "}
+              {i18n.abonnement.exactAmount} :{" "}
               <strong className="text-foreground">{formatFdj(montant)}</strong> (
               {LIBELLE_FORFAIT[forfait]} · {LIBELLE_CYCLE[cycle]})
             </p>
           </div>
-          <Button type="button" variant="outline" size="sm" onClick={() => void copierNumero()}>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="min-h-[40px]"
+            onClick={() => void copierNumero()}
+          >
             {copie ? <Check className="size-4 text-emerald-600" /> : <Copy className="size-4" />}
-            {copie ? "Copié" : "Copier"}
+            {copie ? i18n.common.copied : i18n.common.copy}
           </Button>
         </div>
 
@@ -428,22 +431,29 @@ export function GestionAbonnement() {
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="sub-ref">
-              Code / référence de transaction{" "}
-              {!estEspeces ? <span className="text-destructive">*</span> : "(optionnel)"}
+              {i18n.abonnement.txRefLabel}{" "}
+              {!estEspeces ? (
+                <span className="text-destructive">*</span>
+              ) : (
+                `(${i18n.common.optional})`
+              )}
             </Label>
             <Input
               id="sub-ref"
-              placeholder={estEspeces ? "Ex : Reçu papier / rendez-vous" : "Ex : TXN84920123"}
+              className="h-11"
+              placeholder={estEspeces ? "Reçu papier" : "TXN84920123"}
               value={reference}
               onChange={(e) => setReference(e.target.value)}
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="sub-tel">Téléphone du payeur</Label>
+            <Label htmlFor="sub-tel">{i18n.abonnement.payerPhoneLabel}</Label>
             <Input
               id="sub-tel"
+              className="h-11"
               type="tel"
-              placeholder="Ex : 77 12 34 56"
+              dir="ltr"
+              placeholder="77 12 34 56"
               value={telephone}
               onChange={(e) => setTelephone(e.target.value)}
             />
@@ -453,22 +463,29 @@ export function GestionAbonnement() {
         <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
           <div className="flex items-center gap-2 text-sm">
             <CreditCard className="size-4 text-primary" />
-            <span className="text-muted-foreground">Total :</span>
-            <span className="font-display text-xl font-extrabold">{formatFdj(montant)}</span>
+            <span className="text-muted-foreground">{i18n.common.total} :</span>
+            <span className="font-display text-xl font-extrabold tabular-nums">
+              {formatFdj(montant)}
+            </span>
           </div>
-          <Button type="submit" size="lg" className="w-full rounded-2xl sm:w-auto" disabled={envoi}>
+          <Button
+            type="submit"
+            size="lg"
+            className="min-h-[48px] w-full rounded-2xl transition-all duration-200 active:scale-[0.98] sm:w-auto"
+            disabled={envoi}
+          >
             <MessageCircle className="size-4" />
-            {envoi ? "Enregistrement…" : "Enregistrer ma demande & envoyer le reçu sur WhatsApp"}
+            {envoi ? i18n.abonnement.submitting : i18n.abonnement.submitBtn}
           </Button>
         </div>
       </form>
 
       {/* Historique des demandes */}
-      <section className="space-y-3 rounded-3xl border bg-card p-5">
-        <h3 className="font-display text-lg font-bold">Historique de mes demandes</h3>
+      <section className="space-y-3 rounded-3xl border bg-card p-5 shadow-sm">
+        <h3 className="font-display text-lg font-bold">{i18n.abonnement.historyTitle}</h3>
         {demandes.length === 0 ? (
           <p className="py-4 text-center text-sm text-muted-foreground">
-            Aucune demande d'abonnement enregistrée pour le moment.
+            {i18n.abonnement.noHistory}
           </p>
         ) : (
           <div className="space-y-3">
@@ -531,9 +548,9 @@ export function GestionAbonnement() {
                       href={waUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-full bg-[#16A34A] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#15803D]"
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#16A34A] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#15803D]"
                     >
-                      <MessageCircle className="size-3.5" /> Envoyer reçu WhatsApp
+                      <MessageCircle className="size-3.5" /> {i18n.abonnement.resendWhatsapp}
                     </a>
                   ) : null}
                 </div>

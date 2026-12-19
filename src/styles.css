@@ -148,6 +148,7 @@
     color: var(--color-foreground);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
   }
 
   h1,
@@ -157,11 +158,28 @@
     font-family: var(--font-display);
     letter-spacing: -0.02em;
   }
+
+  html[dir="rtl"] body,
+  html[dir="rtl"] h1,
+  html[dir="rtl"] h2,
+  html[dir="rtl"] h3,
+  html[dir="rtl"] h4 {
+    font-family: "Cairo", "DM Sans", ui-sans-serif, system-ui, sans-serif;
+    letter-spacing: 0;
+  }
 }
 
 @utility texture-grain {
   background-image: radial-gradient(oklch(0.567 0.163 36 / 0.07) 1px, transparent 1px);
   background-size: 18px 18px;
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 @keyframes float-plat {

@@ -5,7 +5,9 @@ import { useServerFn } from "@tanstack/react-start";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { inscrireRestaurant } from "@/lib/inscription.functions";
+import { useI18n } from "@/lib/i18n";
 import { OG_IMAGE_META, OG_IMAGE_URL, SITE_NAME, urlCanonique } from "@/lib/seo";
 
 const TITRE_INSCRIPTION = "Créer mon restaurant — Dalbo QR";
@@ -37,6 +39,7 @@ export const Route = createFileRoute("/inscription")({
 });
 
 function Inscription() {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const inscrire = useServerFn(inscrireRestaurant);
   const [f, setF] = useState({
@@ -71,16 +74,17 @@ function Inscription() {
 
   if (succes) {
     return (
-      <div className="grid min-h-screen place-items-center bg-sidebar px-4 py-10 text-sidebar-foreground">
-        <div className="w-full max-w-md space-y-4 rounded-3xl bg-card p-6 text-center text-card-foreground shadow-xl">
-          <h1 className="font-display text-2xl font-extrabold">Restaurant et compte créés</h1>
+      <div className="texture-grain grid min-h-screen place-items-center bg-sidebar px-4 py-10 text-sidebar-foreground">
+        <div className="w-full max-w-md space-y-4 rounded-3xl border border-border/60 bg-card p-6 text-center text-card-foreground shadow-2xl sm:p-7">
+          <div className="flex justify-end">
+            <LanguageSwitcher variant="light" />
+          </div>
+          <h1 className="font-display text-2xl font-extrabold">{t.inscription.successTitle}</h1>
           <p className="text-sm text-muted-foreground">
-            Votre restaurant et votre compte gérant (<strong>{succes.email}</strong>) sont créés et
-            prêts à se connecter sur{" "}
+            <strong>{succes.email}</strong> —{" "}
             <Link to="/auth" className="font-medium underline">
               /auth
             </Link>
-            .
           </p>
           {succes.confirmationRequise ? (
             <p className="text-xs text-muted-foreground">
@@ -88,8 +92,11 @@ function Inscription() {
               pensez à vérifier vos courriers indésirables (spams) avant de vous connecter.
             </p>
           ) : null}
-          <Button className="w-full rounded-2xl" onClick={() => void navigate({ to: "/auth" })}>
-            Aller à la connexion
+          <Button
+            className="min-h-[44px] w-full rounded-2xl transition-all duration-200 active:scale-[0.98]"
+            onClick={() => void navigate({ to: "/auth" })}
+          >
+            {t.inscription.goToLogin}
           </Button>
         </div>
       </div>
@@ -97,52 +104,69 @@ function Inscription() {
   }
 
   return (
-    <div className="grid min-h-screen place-items-center bg-sidebar px-4 py-10 text-sidebar-foreground">
+    <div className="texture-grain grid min-h-screen place-items-center bg-sidebar px-4 py-10 text-sidebar-foreground">
       <form
         onSubmit={soumettre}
-        className="w-full max-w-md space-y-4 rounded-3xl bg-card p-6 text-card-foreground shadow-xl"
+        className="w-full max-w-md space-y-4 rounded-3xl border border-border/60 bg-card p-6 text-card-foreground shadow-2xl sm:p-7"
       >
-        <div>
-          <Link to="/" className="text-xs text-muted-foreground underline">
+        <div className="flex items-center justify-between gap-2">
+          <Link to="/" className="text-xs text-muted-foreground underline underline-offset-4">
             ← Dalbo QR
           </Link>
-          <h1 className="mt-2 font-display text-2xl font-extrabold">Créer mon restaurant</h1>
-          <p className="mt-1 text-xs text-muted-foreground">Essai gratuit, sans carte bancaire.</p>
+          <LanguageSwitcher variant="light" />
         </div>
-        <fieldset className="space-y-2">
+        <div>
+          <h1 className="font-display text-2xl font-extrabold">{t.inscription.title}</h1>
+          <p className="mt-1 text-xs text-muted-foreground">{t.inscription.subtitle}</p>
+        </div>
+        <fieldset className="space-y-2.5">
           <legend className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            Restaurant
+            {t.inscription.restaurantLegend}
           </legend>
           <Input
-            placeholder="Nom du restaurant"
+            className="h-11 rounded-xl"
+            placeholder={t.inscription.restaurantName}
             value={f.nom_restaurant}
             onChange={maj("nom_restaurant")}
             required
           />
-          <Input placeholder="Téléphone" value={f.telephone} onChange={maj("telephone")} />
-          <Input placeholder="Adresse / quartier" value={f.adresse} onChange={maj("adresse")} />
+          <Input
+            className="h-11 rounded-xl"
+            placeholder={t.inscription.phone}
+            value={f.telephone}
+            onChange={maj("telephone")}
+          />
+          <Input
+            className="h-11 rounded-xl"
+            placeholder={t.inscription.address}
+            value={f.adresse}
+            onChange={maj("adresse")}
+          />
         </fieldset>
-        <fieldset className="space-y-2">
+        <fieldset className="space-y-2.5">
           <legend className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            Votre compte gérant
+            {t.inscription.managerLegend}
           </legend>
           <Input
-            placeholder="Nom complet"
+            className="h-11 rounded-xl"
+            placeholder={t.inscription.fullName}
             value={f.nom_complet}
             onChange={maj("nom_complet")}
             required
           />
           <Input
+            className="h-11 rounded-xl"
             type="email"
-            placeholder="E-mail"
+            placeholder={t.inscription.email}
             value={f.email}
             onChange={maj("email")}
             required
             autoComplete="email"
           />
           <Input
+            className="h-11 rounded-xl"
             type="password"
-            placeholder="Mot de passe (8 caractères min.)"
+            placeholder={t.inscription.passwordMin}
             value={f.mot_de_passe}
             onChange={maj("mot_de_passe")}
             required
@@ -150,13 +174,17 @@ function Inscription() {
             autoComplete="new-password"
           />
         </fieldset>
-        <Button type="submit" className="w-full rounded-2xl" disabled={envoi}>
-          {envoi ? "Création…" : "Créer mon restaurant"}
+        <Button
+          type="submit"
+          className="min-h-[44px] w-full rounded-2xl transition-all duration-200 active:scale-[0.98]"
+          disabled={envoi}
+        >
+          {envoi ? t.inscription.creating : t.inscription.submit}
         </Button>
         <p className="text-center text-xs text-muted-foreground">
-          Déjà inscrit ?{" "}
-          <Link to="/auth" className="underline">
-            Connexion
+          {t.inscription.alreadyRegistered}{" "}
+          <Link to="/auth" className="font-medium underline">
+            {t.inscription.login}
           </Link>
         </p>
       </form>

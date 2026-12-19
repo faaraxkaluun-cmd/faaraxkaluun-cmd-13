@@ -40,6 +40,7 @@ import {
 } from "@/lib/menu";
 import { useEspace } from "@/lib/use-espace";
 import { validerPaiementMobile } from "@/lib/paiements.functions";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/caisse")({
   head: () => ({
@@ -65,6 +66,7 @@ function iconePourMode(mode: ModePaiement) {
 
 function Caisse() {
   const espace = useEspace();
+  const { t } = useI18n();
   const restoId = espace?.restaurant?.id;
   const validerMobile = useServerFn(validerPaiementMobile);
   const [commandes, setCommandes] = useState<Commande[]>([]);
@@ -265,40 +267,44 @@ function Caisse() {
     <div className="mx-auto max-w-4xl space-y-6 p-4 md:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl font-extrabold">Caisse</h1>
-          <p className="text-sm text-muted-foreground">
-            Commandes en attente de paiement, mises à jour en direct.
-          </p>
+          <h1 className="font-display text-3xl font-extrabold">{t.caisse.heading}</h1>
+          <p className="text-sm text-muted-foreground">{t.caisse.subheading}</p>
         </div>
         <Button
           type="button"
           variant="outline"
-          className="rounded-full"
+          className="min-h-[42px] rounded-full px-4 active:scale-[0.98]"
           onClick={() => setRapportsOuverts(true)}
         >
           <BarChart3 className="size-4 text-primary" />
-          Rapports financiers
+          {t.caisse.reports}
         </Button>
       </div>
       <BandeauAppelsServeur restaurantId={restoId} channelSuffix="caisse" />
       <div className="grid gap-3 sm:grid-cols-3">
-        <div className="rounded-2xl border bg-card p-4">
-          <p className="text-xs text-muted-foreground">À encaisser</p>
-          <p className="font-display text-2xl font-extrabold">{formatFdj(aEncaisser)}</p>
+        <div className="rounded-3xl border bg-card p-5 shadow-sm">
+          <p className="text-xs font-medium text-muted-foreground">{t.caisse.toCollect}</p>
+          <p className="mt-1 font-display text-3xl font-extrabold tabular-nums">
+            {formatFdj(aEncaisser)}
+          </p>
         </div>
-        <div className="rounded-2xl border bg-card p-4">
-          <p className="text-xs text-muted-foreground">Commandes en attente</p>
-          <p className="font-display text-2xl font-extrabold">{commandes.length}</p>
+        <div className="rounded-3xl border bg-card p-5 shadow-sm">
+          <p className="text-xs font-medium text-muted-foreground">{t.caisse.pendingOrders}</p>
+          <p className="mt-1 font-display text-3xl font-extrabold tabular-nums">
+            {commandes.length}
+          </p>
         </div>
-        <div className="rounded-2xl border bg-card p-4">
-          <p className="text-xs text-muted-foreground">Encaissé aujourd'hui</p>
-          <p className="font-display text-2xl font-extrabold">{formatFdj(payeesJour)}</p>
+        <div className="rounded-3xl border bg-card p-5 shadow-sm">
+          <p className="text-xs font-medium text-muted-foreground">{t.caisse.collectedToday}</p>
+          <p className="mt-1 font-display text-3xl font-extrabold tabular-nums">
+            {formatFdj(payeesJour)}
+          </p>
         </div>
       </div>
 
       {commandes.length === 0 ? (
-        <p className="rounded-2xl border border-dashed p-10 text-center text-sm text-muted-foreground">
-          Tout est encaissé.
+        <p className="rounded-3xl border border-dashed p-10 text-center text-sm text-muted-foreground">
+          {t.caisse.allCollected}
         </p>
       ) : (
         <div className="space-y-3">
@@ -307,10 +313,13 @@ function Caisse() {
             const dejaPaye = Math.min(c.total_fdj, c.montant_paye_fdj ?? 0);
             const reste = Math.max(0, c.total_fdj - dejaPaye);
             return (
-              <div key={c.id} className="space-y-3 rounded-2xl border bg-card p-4">
+              <div
+                key={c.id}
+                className="space-y-3 rounded-3xl border bg-card p-4 shadow-sm transition-shadow duration-200 hover:shadow-md sm:p-5"
+              >
                 <div className="flex flex-wrap items-center gap-3">
-                  <div className="flex-1">
-                    <p className="font-semibold">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-display text-lg font-bold">
                       N° {c.numero} · {libelleTable(c)}
                     </p>
                     <p className="text-xs text-muted-foreground">
@@ -318,28 +327,36 @@ function Caisse() {
                         hour: "2-digit",
                         minute: "2-digit",
                       })}{" "}
-                      · prévu en {LIBELLE_PAIEMENT[c.mode_paiement]}
-                      {c.reference_paiement ? ` · code ${c.reference_paiement}` : ""}
+                      · {LIBELLE_PAIEMENT[c.mode_paiement]}
+                      {c.reference_paiement ? ` · ${c.reference_paiement}` : ""}
                     </p>
                     {dejaPaye > 0 ? (
                       <p className="mt-1 text-xs font-semibold">
-                        <span className="text-success">Payé : {formatFdj(dejaPaye)}</span>
+                        <span className="text-success">
+                          {t.caisse.paidLabel} : {formatFdj(dejaPaye)}
+                        </span>
                         {" / "}
-                        <span className="text-primary">Reste : {formatFdj(reste)}</span>
+                        <span className="text-primary">
+                          {t.caisse.remainingLabel} : {formatFdj(reste)}
+                        </span>
                       </p>
                     ) : null}
                   </div>
                   {c.statut_paiement === "echoue" ? (
-                    <Badge variant="destructive">Paiement refusé</Badge>
+                    <Badge variant="destructive">{t.caisse.paymentRefused}</Badge>
                   ) : dejaPaye > 0 ? (
                     <Badge variant="secondary" className="rounded-full">
-                      Paiement partiel
+                      {t.caisse.partialPayment}
                     </Badge>
                   ) : null}
                   <div className="text-right">
-                    <p className="font-display text-xl font-extrabold">{formatFdj(c.total_fdj)}</p>
+                    <p className="font-display text-xl font-extrabold tabular-nums">
+                      {formatFdj(c.total_fdj)}
+                    </p>
                     {dejaPaye > 0 ? (
-                      <p className="text-xs font-semibold text-primary">Reste {formatFdj(reste)}</p>
+                      <p className="text-xs font-semibold text-primary tabular-nums">
+                        {t.caisse.remainingLabel} {formatFdj(reste)}
+                      </p>
                     ) : null}
                   </div>
                 </div>
@@ -357,7 +374,7 @@ function Caisse() {
                             </span>
                             {resume ? <p className="pl-5 text-xs text-primary">{resume}</p> : null}
                           </div>
-                          <span className="shrink-0 text-muted-foreground">
+                          <span className="shrink-0 tabular-nums text-muted-foreground">
                             {formatFdj(l.prix_unitaire_fdj * l.quantite)}
                           </span>
                         </li>
@@ -366,34 +383,34 @@ function Caisse() {
                   </ul>
                 ) : null}
 
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
                   <div className="flex flex-wrap gap-2">
                     <Button
                       type="button"
                       size="sm"
                       variant="outline"
-                      className="rounded-full"
+                      className="min-h-[40px] rounded-full active:scale-[0.98]"
                       onClick={() => setTicketCommande(c)}
                     >
-                      <Printer className="size-4" /> Imprimer ticket
+                      <Printer className="size-4" /> {t.common.printTicket}
                     </Button>
                     <Button
                       type="button"
                       size="sm"
                       variant="outline"
-                      className="rounded-full"
+                      className="min-h-[40px] rounded-full active:scale-[0.98]"
                       onClick={() => setCommandeTableCible(c)}
                     >
-                      <ArrowRightLeft className="size-4" /> Changer de table
+                      <ArrowRightLeft className="size-4" /> {t.caisse.changeTable}
                     </Button>
                     <Button
                       type="button"
                       size="sm"
                       variant="outline"
-                      className="rounded-full border-primary/40 text-primary hover:bg-primary/10"
+                      className="min-h-[40px] rounded-full border-primary/40 text-primary hover:bg-primary/10 active:scale-[0.98]"
                       onClick={() => setCommandeDivisionCible(c)}
                     >
-                      <Split className="size-4" /> Diviser l'addition
+                      <Split className="size-4" /> {t.caisse.splitBill}
                     </Button>
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -403,6 +420,7 @@ function Caisse() {
                         <Button
                           key={m}
                           size="sm"
+                          className="min-h-[40px] active:scale-[0.98]"
                           variant={m === c.mode_paiement ? "default" : "outline"}
                           onClick={() => void encaisser(c, m)}
                         >

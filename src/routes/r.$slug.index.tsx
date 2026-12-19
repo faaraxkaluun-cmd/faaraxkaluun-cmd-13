@@ -48,6 +48,8 @@ import {
 } from "@/components/ui/dialog";
 import { PhotoPlatFlottante, resoudreImagePlat } from "@/components/PhotoPlatFlottante";
 import { TicketImpression } from "@/components/TicketImpression";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import {
   calculerRemiseFdj,
@@ -188,6 +190,7 @@ type LignePanier = {
 function VueClient() {
   const { slug } = Route.useParams();
   const { table: tableQr } = Route.useSearch();
+  const { t } = useI18n();
   const [resto, setResto] = useState<
     | {
         id: string;
@@ -847,10 +850,8 @@ function VueClient() {
     return (
       <div className="grid min-h-screen place-items-center bg-background px-6 text-center">
         <div>
-          <h1 className="font-display text-3xl font-extrabold">Restaurant introuvable</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Vérifiez le QR code ou demandez au serveur.
-          </p>
+          <h1 className="font-display text-3xl font-extrabold">{t.menu.notFoundTitle}</h1>
+          <p className="mt-2 text-sm text-muted-foreground">{t.menu.notFoundDesc}</p>
           <Link to="/" className="mt-4 inline-block text-sm underline">
             Dalbo QR
           </Link>
@@ -863,41 +864,48 @@ function VueClient() {
 
   return (
     <div className="min-h-screen bg-background pb-28">
-      <header className="texture-grain relative overflow-hidden bg-sidebar px-5 pb-10 pt-8 text-sidebar-foreground">
+      <header className="texture-grain relative overflow-hidden bg-sidebar px-4 pb-10 pt-6 text-sidebar-foreground sm:px-5 sm:pt-8">
         <div className="mx-auto max-w-2xl">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="inline-flex items-center gap-2 rounded-full bg-sidebar-accent px-3 py-1 text-xs font-medium uppercase tracking-widest">
-              <QrCode className="size-3.5" /> Menu QR
+              <QrCode className="size-3.5" /> {t.menu.qrBadge}
             </span>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 sm:gap-3">
+              <LanguageSwitcher variant="dark" />
               <InstallAppButton />
               <Link
                 to="/auth"
-                className="text-xs font-medium text-sidebar-foreground/70 underline underline-offset-4 hover:text-sidebar-primary"
+                className="text-xs font-medium text-sidebar-foreground/75 underline underline-offset-4 hover:text-sidebar-primary"
               >
-                Espace restaurant
+                {t.common.restaurantSpace}
               </Link>
             </div>
           </div>
           <div className="mt-5 flex items-center gap-3">
             {resto?.logo_url ? (
-              <img src={resto.logo_url} alt="" className="size-14 rounded-2xl object-cover" />
+              <img
+                src={resto.logo_url}
+                alt=""
+                className="size-14 rounded-2xl object-cover shadow-md"
+              />
             ) : null}
-            <h1 className="text-4xl font-extrabold leading-tight">{resto?.nom ?? "…"}</h1>
+            <h1 className="text-3xl font-extrabold leading-tight sm:text-4xl">
+              {resto?.nom ?? "…"}
+            </h1>
           </div>
           <p className="mt-2 max-w-md text-sm text-sidebar-foreground/75">
-            {resto?.adresse ? `${resto.adresse} — ` : ""}Commandez depuis votre table, payez en
-            mobile, bancaire ou espèces.
+            {resto?.adresse ? `${resto.adresse} — ` : ""}
+            {t.menu.subtitle}
           </p>
           {ferme ? (
             <div className="mt-4 flex items-start gap-3 rounded-2xl border border-destructive/40 bg-destructive px-4 py-3 text-destructive-foreground">
               <Clock className="mt-0.5 size-5 shrink-0" />
               <div className="text-sm">
-                <p className="font-bold">Restaurant actuellement fermé</p>
+                <p className="font-bold">{t.menu.closedTitle}</p>
                 <p className="mt-0.5 text-xs opacity-90">
                   {etatOuverture?.raison === "suspendu"
-                    ? "Les commandes en ligne sont momentanément indisponibles."
-                    : `Horaires : ${etatOuverture?.resumeHoraires ?? "consulter le restaurant"}. Les nouvelles commandes et appels serveur sont désactivés.`}
+                    ? t.menu.closedSuspended
+                    : (etatOuverture?.resumeHoraires ?? "")}
                 </p>
               </div>
             </div>
@@ -908,12 +916,12 @@ function VueClient() {
       <main className="mx-auto -mt-6 max-w-2xl space-y-6 px-4">
         {suivis.length > 0 ? (
           <section className="space-y-2 rounded-3xl border bg-card p-4 shadow-sm">
-            <h2 className="text-sm font-bold">Suivi de vos commandes</h2>
+            <h2 className="text-sm font-bold">{t.menu.orderTracking}</h2>
             {suivis.map((c) => (
               <div
                 key={c.id}
                 className={cn(
-                  "flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3 text-sm",
+                  "flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3 text-sm transition-colors duration-200",
                   c.statut === "annulee"
                     ? "border-destructive/50 bg-destructive/10"
                     : c.statut === "servie"
@@ -923,27 +931,27 @@ function VueClient() {
               >
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">
-                    Commande #{c.numero} · Table {c.numero_table}
+                    {t.menu.orderNumber} #{c.numero} · {t.common.table} {c.numero_table}
                   </span>
                   <span className="block text-xs text-muted-foreground">
                     {c.statut === "annulee"
-                      ? "Annulée par le restaurant — rien ne vous sera facturé."
-                      : `Statut : ${LIBELLE_SUIVI[c.statut]} · ${LIBELLE_STATUT_PAIEMENT[c.statut_paiement]}`}
+                      ? t.menu.cancelledByResto
+                      : `${LIBELLE_SUIVI[c.statut]} · ${LIBELLE_STATUT_PAIEMENT[c.statut_paiement]}`}
                   </span>
                 </span>
                 <div className="flex items-center gap-2">
-                  <span className="whitespace-nowrap font-display font-bold">
+                  <span className="whitespace-nowrap font-display font-bold tabular-nums">
                     {formatFdj(c.total_fdj)}
                   </span>
                   <Button
                     type="button"
                     size="sm"
                     variant="outline"
-                    className="h-8 rounded-full px-3 text-xs"
+                    className="h-9 rounded-full px-3 text-xs active:scale-[0.98]"
                     onClick={() => ouvrirRecuCommande(c)}
                   >
                     <Printer className="size-3.5" />
-                    Reçu
+                    {t.common.receipt}
                   </Button>
                 </div>
               </div>
@@ -958,29 +966,33 @@ function VueClient() {
           <Button
             type="button"
             variant="outline"
-            className="h-auto flex-col gap-1 rounded-2xl py-3 text-xs font-semibold sm:flex-row sm:text-sm"
+            className="min-h-[48px] flex-col gap-1 rounded-2xl py-3 text-xs font-semibold transition-all duration-200 active:scale-[0.98] sm:flex-row sm:text-sm"
             disabled={ferme || appelEnCours !== null || cdServeur > 0}
             onClick={() => void envoyerAppelServeur("serveur")}
           >
             <BellRing className="size-4 text-primary" />
-            <span>{cdServeur > 0 ? `Serveur (${cdServeur}s)` : "Appeler le serveur"}</span>
+            <span>
+              {cdServeur > 0 ? `${t.menu.serverCooldown} (${cdServeur}s)` : t.menu.callServer}
+            </span>
           </Button>
           <Button
             type="button"
             variant="outline"
-            className="h-auto flex-col gap-1 rounded-2xl py-3 text-xs font-semibold sm:flex-row sm:text-sm"
+            className="min-h-[48px] flex-col gap-1 rounded-2xl py-3 text-xs font-semibold transition-all duration-200 active:scale-[0.98] sm:flex-row sm:text-sm"
             disabled={ferme || appelEnCours !== null || cdAddition > 0}
             onClick={() => void envoyerAppelServeur("addition")}
           >
             <Receipt className="size-4 text-amber-600" />
-            <span>{cdAddition > 0 ? `Addition (${cdAddition}s)` : "Demander l'addition"}</span>
+            <span>
+              {cdAddition > 0 ? `${t.menu.billCooldown} (${cdAddition}s)` : t.menu.requestBill}
+            </span>
           </Button>
         </section>
 
         <section className="rounded-3xl border bg-card p-4 shadow-sm">
           <div className="flex items-center gap-2">
             <Utensils className="size-4 text-primary" />
-            <h2 className="text-sm font-bold">Votre table</h2>
+            <h2 className="text-sm font-bold">{t.menu.yourTable}</h2>
           </div>
           <div className="mt-3 grid grid-cols-6 gap-2">
             {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => (
@@ -989,9 +1001,9 @@ function VueClient() {
                 type="button"
                 onClick={() => setTable(n)}
                 className={cn(
-                  "aspect-square rounded-xl border text-sm font-bold transition-colors",
+                  "min-h-[44px] aspect-square rounded-xl border text-sm font-bold transition-all duration-200 active:scale-[0.96]",
                   table === n
-                    ? "border-primary bg-primary text-primary-foreground"
+                    ? "border-primary bg-primary text-primary-foreground shadow-sm"
                     : "bg-secondary text-secondary-foreground hover:bg-accent hover:text-accent-foreground",
                 )}
               >
@@ -1000,27 +1012,25 @@ function VueClient() {
             ))}
           </div>
           <p className="mt-3 text-xs text-muted-foreground">
-            {table
-              ? `Table ${table} sélectionnée.`
-              : "Sélectionnez le numéro affiché sur votre table."}
+            {table ? `${t.menu.tableSelected} ${table}` : t.menu.selectTablePrompt}
           </p>
         </section>
 
         {offres.length > 0 ? (
           <section
-            aria-label="Offres du moment"
-            className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1"
+            aria-label={t.menu.offers}
+            className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 scrollbar-none"
           >
             {offres.map((o) => (
               <article
                 key={o.id}
-                className="min-w-[85%] snap-start rounded-3xl border border-primary/40 bg-primary/5 p-4 sm:min-w-[60%]"
+                className="min-w-[85%] snap-start rounded-3xl border border-primary/40 bg-primary/5 p-4 shadow-sm sm:min-w-[60%]"
               >
                 <div className="flex items-center justify-between gap-2">
                   <Badge>{o.badge}</Badge>
                   {o.date_fin === jourLocal() ? (
                     <Badge variant="secondary" className="bg-accent text-accent-foreground">
-                      Dernier jour
+                      {t.menu.lastDay}
                     </Badge>
                   ) : null}
                 </div>
@@ -1029,18 +1039,18 @@ function VueClient() {
                   <p className="mt-1 text-sm text-muted-foreground">{o.description}</p>
                 ) : null}
                 <p className="mt-2 text-xs font-medium text-primary">
-                  Valable jusqu'au {dateCourte(o.date_fin)}
+                  {t.menu.validUntil} {dateCourte(o.date_fin)}
                 </p>
               </article>
             ))}
           </section>
         ) : null}
 
-        <nav className="sticky top-0 z-20 -mx-4 bg-background/90 px-4 py-3 backdrop-blur">
-          <div className="flex gap-2 overflow-x-auto pb-1">
+        <nav className="sticky top-0 z-20 -mx-4 bg-background/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/85">
+          <div className="flex gap-2 overflow-x-auto pb-0.5 scrollbar-none">
             {chargement
               ? Array.from({ length: 4 }).map((_, i) => (
-                  <Skeleton key={i} className="h-9 w-28 rounded-full" />
+                  <Skeleton key={i} className="h-10 w-28 shrink-0 rounded-full" />
                 ))
               : categories.map((c) => (
                   <button
@@ -1048,9 +1058,9 @@ function VueClient() {
                     type="button"
                     onClick={() => setCategorieActive(c.id)}
                     className={cn(
-                      "whitespace-nowrap rounded-full border px-4 py-2 text-sm font-medium transition-colors",
+                      "min-h-[40px] shrink-0 whitespace-nowrap rounded-full border px-4 py-2 text-sm font-medium transition-all duration-200 active:scale-[0.98]",
                       categorieActive === c.id
-                        ? "border-primary bg-primary text-primary-foreground"
+                        ? "border-primary bg-primary text-primary-foreground shadow-sm"
                         : "bg-card text-foreground hover:bg-secondary",
                     )}
                   >
@@ -1067,7 +1077,7 @@ function VueClient() {
             ))
           ) : platsAffiches.length === 0 ? (
             <p className="py-10 text-center text-sm text-muted-foreground sm:col-span-2">
-              Aucun plat dans cette catégorie.
+              {t.menu.noDishInCategory}
             </p>
           ) : (
             platsAffiches.map((plat) => {
@@ -1097,14 +1107,14 @@ function VueClient() {
                       <h3 className="text-base font-bold leading-snug">{plat.nom}</h3>
                       {epuise ? (
                         <Badge variant="destructive" className="shrink-0 rounded-full text-[11px]">
-                          Épuisé
+                          {t.common.soldOut}
                         </Badge>
                       ) : stockFaible ? (
                         <Badge
                           variant="outline"
                           className="shrink-0 rounded-full border-amber-500/60 bg-amber-500/15 text-[11px] font-semibold text-amber-700 dark:text-amber-300"
                         >
-                          Plus que {stock} restant{stock > 1 ? "s" : ""}
+                          {stock} {t.common.stockLeft}
                         </Badge>
                       ) : null}
                     </div>
@@ -1115,7 +1125,7 @@ function VueClient() {
                     ) : null}
                     {aOptions && !epuise ? (
                       <p className="mt-1 text-xs font-medium text-primary">
-                        Tailles / suppléments au choix
+                        {t.menu.optionsAvailable}
                       </p>
                     ) : null}
                     <div className="mt-auto flex items-center justify-between gap-3 pt-4">
@@ -1124,35 +1134,35 @@ function VueClient() {
                       </span>
                       {epuise ? (
                         <Button className="rounded-full" size="sm" variant="secondary" disabled>
-                          Épuisé
+                          {t.common.soldOut}
                         </Button>
                       ) : aOptions ? (
                         <Button
-                          className="rounded-full"
+                          className="min-h-[40px] rounded-full px-4 transition-all duration-200 active:scale-[0.97]"
                           size="sm"
                           disabled={ferme || stockAtteint}
                           onClick={() => gererClicAjout(plat)}
                         >
                           <Plus className="size-4" />
-                          {qteTotale > 0 ? `Ajouter (${qteTotale})` : "Ajouter"}
+                          {qteTotale > 0 ? `${t.common.add} (${qteTotale})` : t.common.add}
                         </Button>
                       ) : ligneSimple ? (
                         <div className="flex items-center gap-2 rounded-full border bg-secondary p-1">
                           <Button
                             size="icon"
                             variant="ghost"
-                            className="size-8 rounded-full"
+                            className="size-9 rounded-full active:scale-[0.95]"
                             onClick={() => modifierQuantite(ligneSimple.cle, -1)}
                             aria-label={`Retirer un ${plat.nom}`}
                           >
                             <Minus className="size-4" />
                           </Button>
-                          <span className="w-4 text-center text-sm font-bold tabular-nums">
+                          <span className="w-5 text-center text-sm font-bold tabular-nums">
                             {ligneSimple.quantite}
                           </span>
                           <Button
                             size="icon"
-                            className="size-8 rounded-full"
+                            className="size-9 rounded-full active:scale-[0.95]"
                             disabled={ferme || stockAtteint}
                             onClick={() => modifierQuantite(ligneSimple.cle, 1)}
                             aria-label={`Ajouter un ${plat.nom}`}
@@ -1162,12 +1172,12 @@ function VueClient() {
                         </div>
                       ) : (
                         <Button
-                          className="rounded-full"
+                          className="min-h-[40px] rounded-full px-4 transition-all duration-200 active:scale-[0.97]"
                           size="sm"
                           disabled={ferme}
                           onClick={() => gererClicAjout(plat)}
                         >
-                          <Plus className="size-4" /> Ajouter
+                          <Plus className="size-4" /> {t.common.add}
                         </Button>
                       )}
                     </div>
@@ -1179,50 +1189,50 @@ function VueClient() {
         </section>
 
         {confirmee ? (
-          <section className="rounded-3xl border border-success/40 bg-success/10 p-5 text-center">
+          <section className="rounded-3xl border border-success/40 bg-success/10 p-5 text-center shadow-sm">
             <CheckCircle2 className="mx-auto size-8 text-success" />
             <h2 className="mt-2 text-lg font-bold">
-              Commande #{confirmee.commande.numero} confirmée
+              {t.menu.orderConfirmedTitle} #{confirmee.commande.numero}
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Table {confirmee.commande.numero_table} — {formatFdj(confirmee.commande.total_fdj)}.
-              La cuisine a été prévenue.
+              {t.common.table} {confirmee.commande.numero_table} —{" "}
+              {formatFdj(confirmee.commande.total_fdj)}. {t.menu.kitchenNotified}
             </p>
             <Button
               type="button"
               variant="outline"
               size="sm"
-              className="mt-3 rounded-full bg-background"
+              className="mt-3 min-h-[40px] rounded-full bg-background px-4 active:scale-[0.98]"
               onClick={() => ouvrirRecuCommande(confirmee.commande, confirmee.lignes)}
             >
               <Printer className="size-4" />
-              Télécharger / Imprimer mon reçu
+              {t.menu.downloadReceipt}
             </Button>
           </section>
         ) : null}
       </main>
 
       {nbArticles > 0 ? (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur">
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(0,0,0,0.08)] backdrop-blur">
           <Button
-            className="mx-auto flex h-14 w-full max-w-2xl items-center justify-between rounded-2xl px-5 text-base"
+            className="mx-auto flex h-14 w-full max-w-2xl items-center justify-between rounded-2xl px-5 text-base shadow-md transition-all duration-200 active:scale-[0.98]"
             onClick={() => setPanierOuvert(true)}
           >
             <span className="inline-flex items-center gap-2">
               <ShoppingBasket className="size-5" />
-              Voir ma commande ({nbArticles})
+              {t.menu.viewOrder} ({nbArticles})
             </span>
-            <span className="font-bold">{formatFdj(totalFinal)}</span>
+            <span className="font-bold tabular-nums">{formatFdj(totalFinal)}</span>
           </Button>
         </div>
       ) : null}
 
       <Sheet open={panierOuvert} onOpenChange={setPanierOuvert}>
         <SheetContent side="bottom" className="max-h-[90vh] overflow-y-auto rounded-t-3xl">
-          <SheetHeader className="text-left">
-            <SheetTitle className="font-display text-2xl">Votre commande</SheetTitle>
+          <SheetHeader className="text-start">
+            <SheetTitle className="font-display text-2xl">{t.menu.yourOrder}</SheetTitle>
             <SheetDescription>
-              {table ? `Table ${table}` : "Aucune table sélectionnée"}
+              {table ? `${t.common.table} ${table}` : t.menu.noTableSelected}
             </SheetDescription>
           </SheetHeader>
 
@@ -1275,7 +1285,7 @@ function VueClient() {
             </ul>
 
             <div>
-              <h3 className="mb-2 text-sm font-bold">Mode de paiement</h3>
+              <h3 className="mb-2 text-sm font-bold">{t.menu.paymentMethod}</h3>
               <div className="grid gap-2">
                 {modesActifs.map(({ mode: valeur }) => {
                   const Icone = iconePourMode(valeur);
@@ -1285,15 +1295,15 @@ function VueClient() {
                       type="button"
                       onClick={() => setMode(valeur)}
                       className={cn(
-                        "flex items-center gap-3 rounded-2xl border p-3 text-left transition-colors",
+                        "flex min-h-[56px] items-center gap-3 rounded-2xl border p-3 text-start transition-all duration-200 active:scale-[0.99]",
                         mode === valeur
-                          ? "border-primary bg-primary/5"
+                          ? "border-primary bg-primary/5 shadow-sm"
                           : "bg-card hover:bg-secondary",
                       )}
                     >
                       <span
                         className={cn(
-                          "grid size-9 place-items-center rounded-xl",
+                          "grid size-9 shrink-0 place-items-center rounded-xl",
                           mode === valeur
                             ? "bg-primary text-primary-foreground"
                             : "bg-secondary text-secondary-foreground",
@@ -1318,19 +1328,23 @@ function VueClient() {
 
             {estModePaiementNumerique(mode) ? (
               <div className="space-y-3 rounded-2xl border border-primary/40 bg-primary/5 p-3">
-                <p className="text-sm font-semibold">Payer avec {LIBELLE_PAIEMENT[mode]}</p>
+                <p className="text-sm font-semibold">
+                  {t.menu.payWith} {LIBELLE_PAIEMENT[mode]}
+                </p>
                 {compteActif?.numero ? (
                   <div className="flex items-center justify-between gap-2 rounded-xl border bg-background px-3 py-2">
                     <div className="min-w-0">
                       <p className="text-xs text-muted-foreground">
                         {mode === "cacpay" || mode === "eab" || mode === "bcipay"
-                          ? "Compte / N° marchand du restaurant"
-                          : "Numéro du restaurant"}
+                          ? t.menu.merchantAccount
+                          : t.menu.restaurantNumber}
                       </p>
-                      <p className="truncate font-mono text-sm font-bold">{compteActif.numero}</p>
+                      <p className="truncate font-mono text-sm font-bold" dir="ltr">
+                        {compteActif.numero}
+                      </p>
                       {compteActif.titulaire ? (
                         <p className="truncate text-xs text-muted-foreground">
-                          Titulaire :{" "}
+                          {t.menu.accountHolder} :{" "}
                           <span className="font-medium text-foreground">
                             {compteActif.titulaire}
                           </span>
@@ -1341,45 +1355,42 @@ function VueClient() {
                       type="button"
                       variant="outline"
                       size="sm"
+                      className="min-h-[38px]"
                       onClick={() => void copierCompteRestaurant(compteActif.numero)}
                     >
                       <Copy className="size-3.5" />
-                      Copier
+                      {t.common.copy}
                     </Button>
                   </div>
                 ) : (
-                  <p className="text-xs text-muted-foreground">
-                    Numéro / compte du restaurant non renseigné — demandez-le au serveur.
-                  </p>
+                  <p className="text-xs text-muted-foreground">{t.menu.restaurantNumber} —</p>
                 )}
-                <p className="text-xs text-muted-foreground">
-                  Envoyez {formatFdj(totalFinal)} via {LIBELLE_PAIEMENT[mode]} au compte ci-dessus,
-                  puis saisissez votre numéro de téléphone et le code / référence de transaction.
-                </p>
                 <Input
+                  className="h-11"
                   value={telPaiement}
                   onChange={(e) => setTelPaiement(e.target.value)}
-                  placeholder={`Votre numéro de téléphone (ex. 77 12 34 56)`}
+                  placeholder={t.menu.phonePlaceholder}
                   inputMode="tel"
+                  dir="ltr"
                 />
                 <Input
+                  className="h-11 uppercase"
                   value={refPaiement}
                   onChange={(e) => setRefPaiement(e.target.value)}
-                  placeholder="Code / référence de transaction"
-                  className="uppercase"
+                  placeholder={t.menu.refPlaceholder}
                 />
               </div>
             ) : null}
 
             <div className="space-y-2 rounded-2xl border bg-card p-3.5">
               <h3 className="flex items-center gap-1.5 text-sm font-bold">
-                <Tag className="size-4 text-primary" /> Code promo
+                <Tag className="size-4 text-primary" /> {t.menu.promoCode}
               </h3>
               {promoApplique?.valide ? (
                 <div className="flex items-center justify-between gap-2 rounded-xl border border-success/40 bg-success/10 px-3 py-2 text-xs">
                   <div>
                     <p className="font-bold text-success">
-                      Code {promoApplique.code} appliqué (-{formatFdj(remisePromoFdj)})
+                      {promoApplique.code} — {t.menu.promoApplied} (-{formatFdj(remisePromoFdj)})
                     </p>
                     <p className="text-muted-foreground">{promoApplique.message}</p>
                   </div>
@@ -1387,7 +1398,7 @@ function VueClient() {
                     type="button"
                     size="icon"
                     variant="ghost"
-                    className="size-7 rounded-full"
+                    className="size-8 rounded-full"
                     onClick={() => {
                       setPromoApplique(null);
                       setCodePromoSaisi("");
@@ -1402,16 +1413,17 @@ function VueClient() {
                   <Input
                     value={codePromoSaisi}
                     onChange={(e) => setCodePromoSaisi(e.target.value.toUpperCase())}
-                    placeholder="Ex. BIENVENUE10"
-                    className="uppercase"
+                    placeholder="BIENVENUE10"
+                    className="h-11 uppercase"
                   />
                   <Button
                     type="button"
                     variant="outline"
+                    className="h-11 px-4"
                     disabled={validationPromoEnCours || !codePromoSaisi.trim()}
                     onClick={() => void appliquerCodePromo()}
                   >
-                    {validationPromoEnCours ? "Vérif…" : "Appliquer"}
+                    {validationPromoEnCours ? t.menu.verifying : t.menu.apply}
                   </Button>
                 </div>
               )}
@@ -1421,41 +1433,44 @@ function VueClient() {
               <div className="space-y-2.5 rounded-2xl border bg-card p-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="flex items-center gap-1.5 text-sm font-bold">
-                    <Gift className="size-4 text-primary" /> Téléphone (Fidélité)
+                    <Gift className="size-4 text-primary" /> {t.menu.loyaltyPhone}
                   </h3>
                   <span className="text-[11px] text-muted-foreground">
                     -
                     {resto.fidelite_type_remise === "montant_fixe"
                       ? formatFdj(resto.fidelite_valeur_remise ?? 0)
                       : `${resto.fidelite_valeur_remise ?? 10} %`}{" "}
-                    toutes les {resto.fidelite_seuil_commandes ?? 5} commandes
+                    / {resto.fidelite_seuil_commandes ?? 5} {t.menu.orders}
                   </span>
                 </div>
                 <div className="flex gap-2">
                   <Input
+                    className="h-11"
                     value={telClient}
                     onChange={(e) => setTelClient(e.target.value)}
-                    placeholder="Votre numéro (ex. 77 12 34 56)"
+                    placeholder={t.menu.phonePlaceholder}
                     inputMode="tel"
+                    dir="ltr"
                   />
                   <Button
                     type="button"
                     variant="outline"
+                    className="h-11 px-4"
                     disabled={
                       rechercheFideliteEnCours || normaliserTelephoneClient(telClient).length < 6
                     }
                     onClick={() => void verifierFideliteClient(telClient)}
                   >
-                    {rechercheFideliteEnCours ? "…" : "Vérifier"}
+                    {rechercheFideliteEnCours ? "…" : t.menu.verify}
                   </Button>
                 </div>
 
                 {etatFidelite ? (
                   <div className="space-y-2 rounded-xl bg-secondary/50 p-3 text-xs">
                     <div className="flex items-center justify-between font-semibold">
-                      <span>Progression fidélité</span>
+                      <span>{t.menu.loyaltyProgress}</span>
                       <span>
-                        {etatFidelite.progression}/{etatFidelite.seuil_commandes} commandes (total :{" "}
+                        {etatFidelite.progression}/{etatFidelite.seuil_commandes} {t.menu.orders} (
                         {etatFidelite.nb_commandes})
                       </span>
                     </div>
@@ -1470,20 +1485,18 @@ function VueClient() {
                     {etatFidelite.recompenses_disponibles > 0 ? (
                       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                         <span className="font-semibold text-success">
-                          {etatFidelite.recompenses_disponibles} récompense
-                          {etatFidelite.recompenses_disponibles > 1 ? "s" : ""} disponible
-                          {etatFidelite.recompenses_disponibles > 1 ? "s" : ""} !
+                          {etatFidelite.recompenses_disponibles} {t.menu.rewardAvailable}
                         </span>
                         <Button
                           type="button"
                           size="sm"
                           variant={utiliserFidelite ? "default" : "outline"}
-                          className="h-7 rounded-full text-xs"
+                          className="h-8 rounded-full text-xs"
                           onClick={() => setUtiliserFidelite((v) => !v)}
                         >
                           {utiliserFidelite
-                            ? `Récompense activée (-${formatFdj(remiseFideliteFdj)})`
-                            : `Utiliser (-${
+                            ? `${t.menu.rewardActivated} (-${formatFdj(remiseFideliteFdj)})`
+                            : `${t.menu.useReward} (-${
                                 etatFidelite.type_remise === "montant_fixe"
                                   ? formatFdj(etatFidelite.valeur_remise)
                                   : `${etatFidelite.valeur_remise} %`
@@ -1492,9 +1505,8 @@ function VueClient() {
                       </div>
                     ) : (
                       <p className="text-muted-foreground">
-                        Encore{" "}
                         {Math.max(1, etatFidelite.seuil_commandes - etatFidelite.progression)}{" "}
-                        commande(s) avant votre prochaine récompense.
+                        {t.menu.orders}
                       </p>
                     )}
                   </div>
@@ -1503,11 +1515,11 @@ function VueClient() {
             ) : null}
 
             <div>
-              <h3 className="mb-2 text-sm font-bold">Note pour la cuisine</h3>
+              <h3 className="mb-2 text-sm font-bold">{t.menu.kitchenNote}</h3>
               <Textarea
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder="Sans piment, cuisson à point…"
+                placeholder={t.menu.kitchenNotePlaceholder}
                 rows={2}
               />
             </div>
@@ -1516,42 +1528,43 @@ function VueClient() {
               {remiseFdj > 0 ? (
                 <>
                   <div className="flex items-center justify-between text-xs text-muted-foreground">
-                    <span>Sous-total</span>
+                    <span>{t.common.subtotal}</span>
                     <span className="tabular-nums">{formatFdj(total)}</span>
                   </div>
                   <div className="flex items-center justify-between text-xs font-semibold text-success">
                     <span>
-                      Remise
+                      {t.common.discount}
                       {promoApplique?.valide && promoApplique.code
                         ? ` (${promoApplique.code})`
                         : ""}
-                      {utiliserFidelite && remiseFideliteFdj > 0 ? " (Fidélité)" : ""}
                     </span>
                     <span className="tabular-nums">-{formatFdj(remiseFdj)}</span>
                   </div>
                 </>
               ) : null}
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium">Total</span>
-                <span className="font-display text-xl font-bold">{formatFdj(totalFinal)}</span>
+                <span className="text-sm font-medium">{t.common.total}</span>
+                <span className="font-display text-xl font-bold tabular-nums">
+                  {formatFdj(totalFinal)}
+                </span>
               </div>
             </div>
 
             <Button
-              className="h-13 w-full rounded-2xl py-6 text-base"
+              className="h-14 w-full rounded-2xl text-base shadow-md transition-all duration-200 active:scale-[0.98]"
               disabled={envoi || !table || ferme}
               onClick={() => void envoyerCommande()}
             >
               <ChefHat className="size-5" />
               {ferme
-                ? "Restaurant fermé"
+                ? t.menu.restaurantClosedBtn
                 : envoi
-                  ? "Envoi en cours…"
-                  : `Commander · ${formatFdj(totalFinal)} · ${LIBELLE_PAIEMENT[mode]}`}
+                  ? t.menu.sending
+                  : `${t.menu.orderBtn} · ${formatFdj(totalFinal)} · ${LIBELLE_PAIEMENT[mode]}`}
             </Button>
             {!table ? (
               <Badge variant="secondary" className="w-full justify-center py-2">
-                Sélectionnez votre table pour valider
+                {t.menu.selectTableToOrder}
               </Badge>
             ) : null}
           </div>
@@ -1566,7 +1579,7 @@ function VueClient() {
         onAjouter={(plat, options) => {
           if (!ajouterLigne(plat, options)) return;
           const resume = resumeOptionsChoisies(options);
-          toast.success(`${plat.nom} ajouté à votre commande`, {
+          toast.success(`${plat.nom} — ${t.common.add}`, {
             description: resume || undefined,
           });
           setPlatApercu(null);
@@ -1580,13 +1593,9 @@ function VueClient() {
         <DialogContent className="rounded-3xl sm:max-w-sm">
           <DialogHeader>
             <DialogTitle className="font-display text-xl font-bold">
-              {appelEnAttenteTable === "addition"
-                ? "Demander l'addition — Table ?"
-                : "Appeler le serveur — Table ?"}
+              {appelEnAttenteTable === "addition" ? t.menu.chooseTableBill : t.menu.chooseTableCall}
             </DialogTitle>
-            <DialogDescription>
-              Indiquez votre numéro de table pour prévenir le serveur immédiatement.
-            </DialogDescription>
+            <DialogDescription>{t.menu.chooseTableDesc}</DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-4 gap-2 pt-2">
             {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => (

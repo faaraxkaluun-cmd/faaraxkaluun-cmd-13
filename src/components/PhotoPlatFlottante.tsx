@@ -44,6 +44,7 @@ export function PhotoPlatFlottante({
   compact = false,
 }: PhotoPlatFlottanteProps) {
   const [erreurChargement, setErreurChargement] = useState(false);
+  const [charge, setCharge] = useState(false);
   const urlResolue = resoudreImagePlat(src);
   const afficherPhoto = Boolean(urlResolue) && !erreurChargement;
 
@@ -63,13 +64,23 @@ export function PhotoPlatFlottante({
       >
         {afficherPhoto && urlResolue ? (
           <>
+            {!charge ? (
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 animate-pulse bg-gradient-to-br from-secondary via-muted to-secondary"
+              />
+            ) : null}
             <img
               src={urlResolue}
               alt={alt}
               loading="lazy"
               referrerPolicy="no-referrer"
+              onLoad={() => setCharge(true)}
               onError={() => setErreurChargement(true)}
-              className="size-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+              className={cn(
+                "size-full object-cover transition-all duration-500 ease-out group-hover:scale-105",
+                charge ? "opacity-100" : "opacity-0",
+              )}
             />
             <div
               aria-hidden="true"

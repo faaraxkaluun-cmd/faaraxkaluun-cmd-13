@@ -29,6 +29,8 @@ import { toast } from "sonner";
 import { jouerBip } from "@/lib/menu";
 import { useEspace } from "@/lib/use-espace";
 import { InstallAppButton } from "@/components/InstallAppButton";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { useI18n } from "@/lib/i18n";
 
 interface DashboardShellProps {
   children: React.ReactNode;
@@ -38,6 +40,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
   const location = useLocation();
   const currentPath = location.pathname;
   const espace = useEspace();
+  const { t } = useI18n();
 
   const [enLigne, setEnLigne] = React.useState<boolean>(() =>
     typeof navigator !== "undefined" ? navigator.onLine : true,
@@ -86,25 +89,37 @@ export function DashboardShell({ children }: DashboardShellProps) {
     switch (currentPath) {
       case "/cuisine":
         return {
-          titre: "Écran Cuisine (KDS)",
-          parent: "Opérations",
-          badge: "Préparation",
+          titre: t.nav.kdsTitle,
+          parent: t.nav.ops,
         };
       case "/serveur":
         return {
-          titre: "Service & Tables",
-          parent: "Opérations",
-          badge: "Salle",
+          titre: t.nav.serverTitle,
+          parent: t.nav.ops,
+        };
+      case "/caisse":
+        return {
+          titre: t.nav.cashier,
+          parent: t.nav.ops,
+        };
+      case "/qr":
+        return {
+          titre: t.nav.qrCodes,
+          parent: t.nav.administration,
+        };
+      case "/plateforme":
+        return {
+          titre: t.nav.platform,
+          parent: t.nav.administration,
         };
       case "/admin":
       default:
         return {
-          titre: "Commandes en direct",
-          parent: "Administration",
-          badge: "Caisse & Suivi",
+          titre: t.nav.adminTitle,
+          parent: t.nav.administration,
         };
     }
-  }, [currentPath]);
+  }, [currentPath, t]);
 
   return (
     <SidebarProvider defaultOpen={true}>
@@ -148,11 +163,13 @@ export function DashboardShell({ children }: DashboardShellProps) {
               </div>
             </div>
 
-            {/* Actions à droite : Statut réseau, Son, Menu Client */}
-            <div className="flex items-center gap-2">
+            {/* Actions à droite : Langues, Statut réseau, Son, Menu Client */}
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+              <LanguageSwitcher variant="light" />
+
               {/* Badge statut connexion */}
               <div
-                className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
+                className={`flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-medium transition-colors sm:px-2.5 ${
                   enLigne
                     ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
                     : "bg-destructive/10 text-destructive"
@@ -164,14 +181,16 @@ export function DashboardShell({ children }: DashboardShellProps) {
                       <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
                       <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
                     </span>
-                    <span className="hidden md:inline text-[11px] font-medium">
-                      Temps réel actif
+                    <span className="hidden lg:inline text-[11px] font-medium">
+                      {t.common.liveActive}
                     </span>
                   </>
                 ) : (
                   <>
                     <CloudOff className="size-3" />
-                    <span className="text-[11px] font-medium">Hors ligne</span>
+                    <span className="hidden sm:inline text-[11px] font-medium">
+                      {t.common.offline}
+                    </span>
                   </>
                 )}
               </div>
@@ -181,8 +200,8 @@ export function DashboardShell({ children }: DashboardShellProps) {
                 variant="ghost"
                 size="icon"
                 onClick={toggleSon}
-                className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                title={sonActif ? "Couper le son des alertes" : "Activer le son des alertes"}
+                className="h-9 w-9 text-muted-foreground hover:text-foreground"
+                title={sonActif ? t.common.soundOn : t.common.soundOff}
               >
                 {sonActif ? (
                   <Volume2 className="size-4 text-primary" />
@@ -193,7 +212,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
               </Button>
 
               {/* Raccourci d'installation PWA */}
-              <InstallAppButton variant="outline" className="hidden md:inline-flex h-8" />
+              <InstallAppButton variant="outline" className="hidden lg:inline-flex h-9" />
 
               {/* Raccourci vers la vue client QR */}
               {espace?.restaurant ? (
@@ -201,7 +220,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
                   variant="outline"
                   size="sm"
                   asChild
-                  className="hidden sm:inline-flex h-8 gap-1.5 text-xs font-medium"
+                  className="hidden sm:inline-flex h-9 gap-1.5 text-xs font-medium"
                 >
                   <Link
                     to="/r/$slug"
@@ -211,7 +230,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
                     rel="noreferrer"
                   >
                     <QrCode className="size-3.5" />
-                    <span>Vue Client QR</span>
+                    <span>{t.common.viewClientQr}</span>
                     <ExternalLink className="size-3 opacity-60 ml-0.5" />
                   </Link>
                 </Button>

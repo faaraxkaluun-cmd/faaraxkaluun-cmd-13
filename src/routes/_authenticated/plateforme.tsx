@@ -26,6 +26,7 @@ import {
   STATUTS_ABONNEMENT,
   slugifier,
 } from "@/lib/abonnement";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/plateforme")({
   head: () => ({
@@ -72,6 +73,7 @@ type DemandeAbonnement = {
 };
 
 function Plateforme() {
+  const { t } = useI18n();
   const [restos, setRestos] = useState<Resto[]>([]);
   const [demandes, setDemandes] = useState<DemandeAbonnement[]>([]);
   const [stats, setStats] = useState<Record<string, { n: number; ca: number }>>({});
@@ -225,43 +227,42 @@ function Plateforme() {
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-4 md:p-6">
       <div>
-        <h1 className="font-display text-3xl font-extrabold">Plateforme</h1>
-        <p className="text-sm text-muted-foreground">Tous les restaurants abonnés à Dalbo QR.</p>
+        <h1 className="font-display text-3xl font-extrabold">{t.plateforme.heading}</h1>
+        <p className="text-sm text-muted-foreground">{t.plateforme.subheading}</p>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {[
-          ["Restaurants", restos.length],
-          ["Abonnés actifs", totaux.actifs],
-          ["En essai", totaux.essai],
-          ["Demandes en attente", demandesEnAttente.length],
-          ["Volume traité", formatFdj(totaux.ca)],
+          [t.plateforme.restaurants, restos.length],
+          [t.plateforme.activeSubs, totaux.actifs],
+          [t.plateforme.inTrial, totaux.essai],
+          [t.plateforme.pendingDemands, demandesEnAttente.length],
+          [t.plateforme.processedVolume, formatFdj(totaux.ca)],
         ].map(([l, v]) => (
-          <div key={l} className="rounded-2xl border bg-card p-4">
-            <p className="text-xs text-muted-foreground">{l}</p>
-            <p className="mt-1 font-display text-2xl font-extrabold">{v}</p>
+          <div key={String(l)} className="rounded-3xl border bg-card p-4 shadow-sm sm:p-5">
+            <p className="text-xs font-medium text-muted-foreground">{l}</p>
+            <p className="mt-1 font-display text-2xl font-extrabold tabular-nums sm:text-3xl">
+              {v}
+            </p>
           </div>
         ))}
       </div>
 
       {/* Section demandes d'abonnement en attente */}
-      <section className="space-y-3 rounded-3xl border bg-card p-5">
+      <section className="space-y-3 rounded-3xl border bg-card p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="font-display text-xl font-bold">Demandes d'abonnement en attente</h2>
-            <p className="text-xs text-muted-foreground">
-              Validez en 1 clic pour activer le forfait et prolonger la date d'expiration (+30 j ou
-              +1 an).
-            </p>
+            <h2 className="font-display text-xl font-bold">{t.plateforme.pendingSectionTitle}</h2>
+            <p className="text-xs text-muted-foreground">{t.plateforme.pendingSectionDesc}</p>
           </div>
           <Badge variant={demandesEnAttente.length > 0 ? "default" : "secondary"}>
-            {demandesEnAttente.length} en attente
+            {demandesEnAttente.length}
           </Badge>
         </div>
 
         {demandesEnAttente.length === 0 ? (
           <p className="py-4 text-center text-sm text-muted-foreground">
-            Aucune demande d'abonnement en attente pour le moment.
+            {t.plateforme.noPendingDemands}
           </p>
         ) : (
           <div className="space-y-3">
@@ -311,34 +312,37 @@ function Plateforme() {
                         href={waContact}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-full bg-[#16A34A] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#15803D]"
+                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#16A34A] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#15803D]"
                       >
-                        <MessageCircle className="size-3.5" /> WhatsApp gérant
+                        <MessageCircle className="size-3.5" /> {t.plateforme.whatsappManager}
                       </a>
                     ) : null}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
                     <Input
-                      className="max-w-xs bg-background text-xs"
-                      placeholder="Note interne / motif (optionnel)"
+                      className="h-10 max-w-xs bg-background text-xs"
+                      placeholder={t.plateforme.notePlaceholder}
                       value={notes[d.id] ?? ""}
                       onChange={(e) => setNotes((prev) => ({ ...prev, [d.id]: e.target.value }))}
                     />
                     <Button
                       size="sm"
+                      className="min-h-[40px] active:scale-[0.98]"
                       disabled={enCours}
                       onClick={() => void traiterDemande(d, "validee")}
                     >
-                      <CheckCircle2 className="size-4" /> Valider ({dureeLabel})
+                      <CheckCircle2 className="size-4" /> {t.plateforme.validateLabel} ({dureeLabel}
+                      )
                     </Button>
                     <Button
                       size="sm"
+                      className="min-h-[40px] active:scale-[0.98]"
                       variant="destructive"
                       disabled={enCours}
                       onClick={() => void traiterDemande(d, "refusee")}
                     >
-                      <XCircle className="size-4" /> Refuser
+                      <XCircle className="size-4" /> {t.plateforme.refuseLabel}
                     </Button>
                   </div>
                 </div>
@@ -350,9 +354,7 @@ function Plateforme() {
         {demandesTraitees.length > 0 ? (
           <details className="pt-2">
             <summary className="cursor-pointer text-xs font-semibold text-muted-foreground hover:text-foreground">
-              Historique récent ({demandesTraitees.length} demande
-              {demandesTraitees.length > 1 ? "s" : ""} traitée
-              {demandesTraitees.length > 1 ? "s" : ""})
+              {t.plateforme.recentHistory} ({demandesTraitees.length})
             </summary>
             <div className="mt-3 space-y-2">
               {demandesTraitees.map((d) => {
@@ -382,22 +384,26 @@ function Plateforme() {
         ) : null}
       </section>
 
-      <form onSubmit={creer} className="flex flex-wrap gap-2 rounded-2xl border bg-card p-4">
+      <form
+        onSubmit={creer}
+        className="flex flex-wrap gap-2 rounded-3xl border bg-card p-4 shadow-sm"
+      >
         <Input
-          className="max-w-xs"
-          placeholder="Nom du nouveau restaurant"
+          className="h-11 max-w-xs"
+          placeholder={t.plateforme.addRestoPlaceholder}
           value={nom}
           onChange={(e) => setNom(e.target.value)}
           required
         />
         <Input
-          className="max-w-[12rem]"
-          placeholder="Téléphone"
+          className="h-11 max-w-[12rem]"
+          placeholder={t.plateforme.phonePlaceholder}
+          dir="ltr"
           value={tel}
           onChange={(e) => setTel(e.target.value)}
         />
-        <Button type="submit">
-          <Plus className="size-4" /> Ajouter
+        <Button type="submit" className="min-h-[44px] active:scale-[0.98]">
+          <Plus className="size-4" /> {t.plateforme.addBtn}
         </Button>
       </form>
 
@@ -405,32 +411,32 @@ function Plateforme() {
         {restos.map((r) => (
           <div
             key={r.id}
-            className="flex flex-wrap items-center gap-4 rounded-2xl border bg-card p-4"
+            className="flex flex-wrap items-center gap-4 rounded-3xl border bg-card p-4 shadow-sm transition-shadow duration-200 hover:shadow-md sm:p-5"
           >
-            <Store className="size-5 text-primary" />
+            <Store className="size-5 shrink-0 text-primary" />
             <div className="min-w-48 flex-1">
               <p className="font-semibold">{r.nom}</p>
               <p className="text-xs text-muted-foreground">
-                /r/{r.slug} · {r.telephone ?? "—"} · inscrit le{" "}
+                <span dir="ltr">/r/{r.slug}</span> · <span dir="ltr">{r.telephone ?? "—"}</span> ·{" "}
                 {new Date(r.created_at).toLocaleDateString("fr-FR")}
               </p>
               <p className="mt-0.5 text-xs text-muted-foreground">
-                Forfait :{" "}
+                {t.plateforme.planLabel} :{" "}
                 <strong className="text-foreground">
                   {LIBELLE_FORFAIT[r.forfait] ?? r.forfait}
                 </strong>
                 {r.cycle_abonnement
                   ? ` (${LIBELLE_CYCLE[r.cycle_abonnement] ?? r.cycle_abonnement})`
                   : ""}{" "}
-                · Expire :{" "}
+                · {t.plateforme.expiresLabel} :{" "}
                 <strong className="text-foreground">
                   {formaterDateExpiration(r.abonnement_expire_le)}
                 </strong>
               </p>
             </div>
-            <div className="text-xs text-muted-foreground">
-              {stats[r.id]?.n ?? 0} commandes · {formatFdj(stats[r.id]?.ca ?? 0)} ·{" "}
-              {employes[r.id] ?? 0} comptes
+            <div className="text-xs text-muted-foreground tabular-nums">
+              {stats[r.id]?.n ?? 0} {t.plateforme.ordersCount} · {formatFdj(stats[r.id]?.ca ?? 0)} ·{" "}
+              {employes[r.id] ?? 0} {t.plateforme.accountsCount}
             </div>
             <Badge
               variant={
@@ -445,7 +451,7 @@ function Plateforme() {
             </Badge>
             <select
               aria-label="Statut d'abonnement"
-              className="h-9 rounded-md border bg-background px-2 text-sm"
+              className="h-10 rounded-md border bg-background px-2 text-sm"
               value={r.statut_abonnement}
               onChange={(e) => void changerStatut(r.id, e.target.value)}
             >
@@ -457,24 +463,25 @@ function Plateforme() {
             </select>
             <Button
               size="sm"
+              className="min-h-[40px]"
               variant={r.boutique_active ? "outline" : "destructive"}
               onClick={() => void basculerBoutique(r.id, !r.boutique_active)}
             >
-              {r.boutique_active ? "Boutique en ligne" : "Boutique désactivée"}
+              {r.boutique_active ? t.plateforme.shopOnline : t.plateforme.shopDisabled}
             </Button>
-            <Button asChild size="sm" variant="outline">
+            <Button asChild size="sm" variant="outline" className="min-h-[40px]">
               <Link to="/restaurant/$slug" params={{ slug: r.slug }} target="_blank">
-                <ExternalLink className="size-3.5" /> Boutique
+                <ExternalLink className="size-3.5" /> {t.plateforme.shopBtn}
               </Link>
             </Button>
-            <Button asChild size="sm" variant="outline">
+            <Button asChild size="sm" variant="outline" className="min-h-[40px]">
               <Link
                 to="/r/$slug"
                 params={{ slug: r.slug }}
                 search={{ table: undefined }}
                 target="_blank"
               >
-                <ExternalLink className="size-3.5" /> Menu
+                <ExternalLink className="size-3.5" /> {t.plateforme.menuBtn}
               </Link>
             </Button>
           </div>

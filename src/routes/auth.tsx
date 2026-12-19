@@ -6,8 +6,10 @@ import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { configurationRequise, creerPremierAdmin } from "@/lib/bootstrap.functions";
 import { ACCUEIL_PAR_ROLE, type Role } from "@/lib/auth";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -54,6 +56,7 @@ async function destinationPourUtilisateur(): Promise<string | null> {
 }
 
 function PageConnexion() {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const verifierConfig = useServerFn(configurationRequise);
   const creerAdmin = useServerFn(creerPremierAdmin);
@@ -151,47 +154,49 @@ function PageConnexion() {
   }
 
   return (
-    <div className="grid min-h-screen place-items-center bg-sidebar px-4 text-sidebar-foreground">
+    <div className="texture-grain grid min-h-screen place-items-center bg-sidebar px-4 py-8 text-sidebar-foreground">
       <form
         onSubmit={soumettre}
-        className="w-full max-w-sm space-y-4 rounded-3xl bg-card p-6 text-card-foreground shadow-xl"
+        className="w-full max-w-sm space-y-4 rounded-3xl border border-border/60 bg-card p-6 text-card-foreground shadow-2xl sm:p-7"
       >
-        <div>
-          <Link to="/" className="text-xs text-muted-foreground underline">
-            ← Accueil
+        <div className="flex items-center justify-between gap-2">
+          <Link to="/" className="text-xs text-muted-foreground underline underline-offset-4">
+            ← {t.auth.backHome}
           </Link>
-          <h1 className="mt-2 font-display text-2xl font-extrabold">
+          <LanguageSwitcher variant="light" />
+        </div>
+        <div>
+          <h1 className="font-display text-2xl font-extrabold">
             {vue === "oubli"
-              ? "Mot de passe oublié"
+              ? t.auth.titleForgot
               : vue === "otp"
-                ? "Vérifier le code reçu"
+                ? t.auth.titleOtp
                 : premiere
-                  ? "Créer le compte administrateur"
-                  : "Connexion"}
+                  ? t.auth.titleFirstAdmin
+                  : t.auth.titleLogin}
           </h1>
           {premiere && vue === "connexion" ? (
-            <p className="mt-1 text-xs text-muted-foreground">
-              Première installation : ce compte gérera toute la plateforme.
-            </p>
+            <p className="mt-1 text-xs text-muted-foreground">{t.auth.firstAdminHint}</p>
           ) : null}
           {vue === "otp" ? (
             <p className="mt-1 text-xs text-muted-foreground">
-              Saisissez le code à 6 chiffres reçu à <strong>{email}</strong> (ou cliquez sur le lien
-              dans l'e-mail).
+              {t.auth.otpHint} <strong>{email}</strong>
             </p>
           ) : null}
         </div>
         {premiere && vue === "connexion" ? (
           <Input
-            placeholder="Nom complet"
+            className="h-11 rounded-xl"
+            placeholder={t.auth.fullName}
             value={nom}
             onChange={(e) => setNom(e.target.value)}
             required
           />
         ) : null}
         <Input
+          className="h-11 rounded-xl"
           type="email"
-          placeholder="E-mail"
+          placeholder={t.auth.email}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
@@ -200,8 +205,9 @@ function PageConnexion() {
         />
         {vue === "connexion" ? (
           <Input
+            className="h-11 rounded-xl"
             type="password"
-            placeholder="Mot de passe"
+            placeholder={t.auth.password}
             value={mdp}
             onChange={(e) => setMdp(e.target.value)}
             required
@@ -212,35 +218,41 @@ function PageConnexion() {
         {vue === "otp" ? (
           <>
             <Input
+              className="h-11 rounded-xl"
               type="text"
               inputMode="numeric"
               autoComplete="one-time-code"
-              placeholder="Code OTP à 6 chiffres"
+              placeholder={t.auth.otpCode}
               value={otp}
               onChange={(e) => setOtp(e.target.value)}
               required
             />
             <Input
+              className="h-11 rounded-xl"
               type="password"
               minLength={8}
               required
-              placeholder="Nouveau mot de passe (min. 8 caractères)"
+              placeholder={t.auth.newPassword}
               value={nouveauMdp}
               onChange={(e) => setNouveauMdp(e.target.value)}
               autoComplete="new-password"
             />
           </>
         ) : null}
-        <Button type="submit" className="w-full rounded-2xl" disabled={envoi}>
+        <Button
+          type="submit"
+          className="min-h-[44px] w-full rounded-2xl transition-all duration-200 active:scale-[0.98]"
+          disabled={envoi}
+        >
           {envoi
-            ? "Patientez…"
+            ? t.auth.pleaseWait
             : vue === "oubli"
-              ? "Envoyer le code / lien"
+              ? t.auth.sendCode
               : vue === "otp"
-                ? "Valider et changer le mot de passe"
+                ? t.auth.validatePassword
                 : premiere
-                  ? "Créer et se connecter"
-                  : "Connexion"}
+                  ? t.auth.createAndLogin
+                  : t.auth.submitLogin}
         </Button>
         {vue === "otp" ? (
           <button
@@ -256,7 +268,7 @@ function PageConnexion() {
                 .finally(() => setEnvoi(false));
             }}
           >
-            Renvoyer un code par e-mail
+            {t.auth.resendCode}
           </button>
         ) : null}
         {!premiere ? (
@@ -265,13 +277,13 @@ function PageConnexion() {
             className="w-full text-center text-xs text-muted-foreground underline"
             onClick={() => setVue(vue === "connexion" ? "oubli" : "connexion")}
           >
-            {vue === "connexion" ? "Mot de passe oublié ?" : "Retour à la connexion"}
+            {vue === "connexion" ? t.auth.forgotPassword : t.auth.backToLogin}
           </button>
         ) : null}
         <p className="text-center text-xs text-muted-foreground">
-          Nouveau restaurant ?{" "}
-          <Link to="/inscription" className="underline">
-            Créer mon compte
+          {t.auth.newRestaurantPrompt}{" "}
+          <Link to="/inscription" className="font-medium underline">
+            {t.auth.createAccount}
           </Link>
         </p>
       </form>

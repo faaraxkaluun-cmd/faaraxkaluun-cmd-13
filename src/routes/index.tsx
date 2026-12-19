@@ -6,6 +6,7 @@ import { BellRing, ChefHat, QrCode, Smartphone, Users, Wallet, Check } from "luc
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { InstallAppButton } from "@/components/InstallAppButton";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import {
   DUREE_ESSAI_JOURS,
   TARIFS_FORFAITS,
@@ -13,6 +14,7 @@ import {
   type CycleAbonnement,
 } from "@/lib/abonnement";
 import { formatFdj } from "@/lib/menu";
+import { useI18n } from "@/lib/i18n";
 import { OG_IMAGE_META, OG_IMAGE_URL, SITE_NAME, SITE_URL, urlCanonique } from "@/lib/seo";
 
 const TITRE_ACCUEIL = "Dalbo QR — Menu QR & Caisse pour restaurants à Djibouti";
@@ -72,89 +74,83 @@ export const Route = createFileRoute("/")({
   component: Accueil,
 });
 
-const ATOUTS = [
-  {
-    icone: QrCode,
-    titre: "Menu QR par table",
-    texte: "Vos clients scannent, choisissent et commandent sans attendre.",
-  },
-  {
-    icone: BellRing,
-    titre: "Commandes en direct",
-    texte: "Chaque commande arrive instantanément avec une alerte sonore.",
-  },
-  {
-    icone: ChefHat,
-    titre: "Écran cuisine",
-    texte: "Nouvelles, en préparation, prêtes : la cuisine suit tout d'un coup d'œil.",
-  },
-  {
-    icone: Users,
-    titre: "Équipe et rôles",
-    texte: "Serveurs, cuisine, caissiers : chacun son espace et ses droits.",
-  },
-  {
-    icone: Smartphone,
-    titre: "D-Money & Waafi",
-    texte: "Paiement mobile ou espèces, avec reçus vérifiables.",
-  },
-  {
-    icone: Wallet,
-    titre: "Caisse simple",
-    texte: "Encaissez et suivez ce qui reste à payer en temps réel.",
-  },
-];
-
 function Accueil() {
   const { annee } = Route.useLoaderData();
+  const { t } = useI18n();
   const [cycle, setCycle] = useState<CycleAbonnement>("mensuel");
   const annuel = cycle === "annuel";
+
+  const atouts = [
+    { icone: QrCode, titre: t.landing.features.qrTitle, texte: t.landing.features.qrText },
+    { icone: BellRing, titre: t.landing.features.liveTitle, texte: t.landing.features.liveText },
+    {
+      icone: ChefHat,
+      titre: t.landing.features.kitchenTitle,
+      texte: t.landing.features.kitchenText,
+    },
+    { icone: Users, titre: t.landing.features.teamTitle, texte: t.landing.features.teamText },
+    { icone: Smartphone, titre: t.landing.features.payTitle, texte: t.landing.features.payText },
+    { icone: Wallet, titre: t.landing.features.cashTitle, texte: t.landing.features.cashText },
+  ];
+
   return (
     <div className="min-h-screen bg-background">
       <header className="texture-grain relative overflow-hidden bg-sidebar text-sidebar-foreground">
-        <nav className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
-          <span className="font-display text-xl font-extrabold">Dalbo QR</span>
-          <div className="flex items-center gap-2">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-24 right-[-10%] h-72 w-72 rounded-full bg-primary/25 blur-3xl"
+        />
+        <nav className="relative mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6 sm:py-5">
+          <span className="font-display text-xl font-extrabold tracking-tight">Dalbo QR</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <LanguageSwitcher variant="dark" />
             <InstallAppButton
               variant="outline"
-              className="hidden sm:inline-flex border-sidebar-foreground/30 bg-transparent text-sidebar-foreground hover:bg-sidebar-accent"
+              className="hidden border-sidebar-foreground/30 bg-transparent text-sidebar-foreground hover:bg-sidebar-accent md:inline-flex"
             />
             <Button
               asChild
               variant="ghost"
               size="sm"
-              className="text-sidebar-foreground hover:bg-sidebar-accent"
+              className="min-h-[40px] text-sidebar-foreground hover:bg-sidebar-accent active:scale-[0.98]"
             >
-              <Link to="/auth">Connexion</Link>
+              <Link to="/auth">{t.common.login}</Link>
             </Button>
-            <Button asChild size="sm">
-              <Link to="/inscription">Essai gratuit</Link>
+            <Button
+              asChild
+              size="sm"
+              className="min-h-[40px] rounded-xl shadow-sm transition-all duration-200 active:scale-[0.98]"
+            >
+              <Link to="/inscription">{t.common.freeTrial}</Link>
             </Button>
           </div>
         </nav>
-        <div className="mx-auto max-w-6xl px-5 pb-20 pt-10 md:pt-16">
-          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-sidebar-primary">
-            Pour les restaurants de Djibouti
+        <div className="relative mx-auto max-w-6xl px-4 pb-16 pt-8 sm:px-6 md:pb-24 md:pt-14">
+          <p className="inline-flex items-center gap-2 rounded-full border border-sidebar-primary/30 bg-sidebar-accent/60 px-3.5 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-sidebar-primary">
+            {t.landing.heroEyebrow}
           </p>
-          <h1 className="mt-4 max-w-3xl font-display text-4xl font-extrabold leading-tight md:text-6xl">
-            Le menu QR qui fait tourner tout votre restaurant.
+          <h1 className="mt-5 max-w-3xl font-display text-3xl font-extrabold leading-[1.12] sm:text-5xl md:text-6xl">
+            {t.landing.heroTitle}
           </h1>
-          <p className="mt-5 max-w-xl text-base text-sidebar-foreground/75">
-            Carte digitale, commandes à table, cuisine, service et caisse synchronisés en temps
-            réel. Prix en FDJ, paiements D-Money, Waafi ou espèces.
+          <p className="mt-5 max-w-2xl text-base leading-relaxed text-sidebar-foreground/80 sm:text-lg">
+            {t.landing.heroSubtitle}
           </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Button asChild size="lg" className="rounded-2xl">
-              <Link to="/inscription">Créer mon restaurant</Link>
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+            <Button
+              asChild
+              size="lg"
+              className="min-h-[48px] rounded-2xl px-7 text-base font-semibold shadow-lg transition-all duration-200 active:scale-[0.98]"
+            >
+              <Link to="/inscription">{t.common.createRestaurant}</Link>
             </Button>
             <Button
               asChild
               size="lg"
               variant="outline"
-              className="rounded-2xl border-sidebar-foreground/30 bg-transparent text-sidebar-foreground hover:bg-sidebar-accent"
+              className="min-h-[48px] rounded-2xl border-sidebar-foreground/30 bg-transparent px-7 text-base font-semibold text-sidebar-foreground transition-all duration-200 hover:bg-sidebar-accent active:scale-[0.98]"
             >
               <Link to="/r/$slug" params={{ slug: "chez-ber-lula" }} search={{ table: 5 }}>
-                Voir une démo
+                {t.common.seeDemo}
               </Link>
             </Button>
           </div>
@@ -162,24 +158,30 @@ function Accueil() {
       </header>
 
       <main>
-        <section className="mx-auto grid max-w-6xl gap-4 px-5 py-16 sm:grid-cols-2 lg:grid-cols-3">
-          {ATOUTS.map((a) => (
-            <div key={a.titre} className="rounded-3xl border bg-card p-6">
-              <a.icone className="size-6 text-primary" />
+        <section className="mx-auto grid max-w-6xl gap-4 px-4 py-14 sm:grid-cols-2 sm:px-6 md:gap-5 md:py-18 lg:grid-cols-3">
+          {atouts.map((a) => (
+            <div
+              key={a.titre}
+              className="group rounded-3xl border bg-card p-6 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
+            >
+              <span className="inline-flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary transition-transform duration-200 group-hover:scale-105">
+                <a.icone className="size-5" />
+              </span>
               <h2 className="mt-4 font-display text-lg font-bold">{a.titre}</h2>
-              <p className="mt-1 text-sm text-muted-foreground">{a.texte}</p>
+              <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{a.texte}</p>
             </div>
           ))}
         </section>
 
-        <section className="bg-muted/50 py-16" id="tarifs">
-          <div className="mx-auto max-w-6xl px-5">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <section className="bg-muted/50 py-14 md:py-20" id="tarifs">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <h2 className="font-display text-3xl font-extrabold">Tarifs simples</h2>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  Commencez gratuitement pendant {DUREE_ESSAI_JOURS} jours, sans carte bancaire ni
-                  engagement.
+                <h2 className="font-display text-3xl font-extrabold sm:text-4xl">
+                  {t.landing.pricingTitle}
+                </h2>
+                <p className="mt-2 text-sm text-muted-foreground sm:text-base">
+                  {t.landing.pricingSubtitle}
                 </p>
               </div>
               <div
@@ -190,32 +192,32 @@ function Accueil() {
                 <button
                   type="button"
                   onClick={() => setCycle("mensuel")}
-                  className={`rounded-full px-4 py-2 text-sm font-medium transition-colors ${
+                  className={`min-h-[40px] rounded-full px-4 py-2 text-sm font-semibold transition-all duration-200 active:scale-[0.98] ${
                     !annuel
-                      ? "bg-primary text-primary-foreground"
+                      ? "bg-primary text-primary-foreground shadow-sm"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
-                  Mensuel
+                  {t.common.monthly}
                 </button>
                 <button
                   type="button"
                   onClick={() => setCycle("annuel")}
-                  className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors ${
+                  className={`inline-flex min-h-[40px] items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-all duration-200 active:scale-[0.98] ${
                     annuel
-                      ? "bg-primary text-primary-foreground"
+                      ? "bg-primary text-primary-foreground shadow-sm"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
-                  Annuel
+                  {t.common.annual}
                   <span
-                    className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                    className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
                       annuel
                         ? "bg-primary-foreground/20 text-primary-foreground"
                         : "bg-primary/10 text-primary"
                     }`}
                   >
-                    2 mois offerts
+                    {t.common.twoMonthsFree}
                   </span>
                 </button>
               </div>
@@ -223,33 +225,32 @@ function Accueil() {
 
             <div className="mt-8 grid gap-5 md:grid-cols-3">
               {/* Essai gratuit */}
-              <div className="flex flex-col rounded-3xl border bg-card p-6">
+              <div className="flex flex-col rounded-3xl border bg-card p-6 shadow-sm transition-all duration-200 hover:shadow-md">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-display text-xl font-bold">Essai</h3>
-                  <Badge variant="secondary">Sans engagement</Badge>
+                  <h3 className="font-display text-xl font-bold">{t.landing.trialName}</h3>
+                  <Badge variant="secondary">{t.common.noCommitment}</Badge>
                 </div>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Testez Dalbo QR en conditions réelles avant de vous abonner.
-                </p>
-                <p className="mt-4">
-                  <span className="font-display text-3xl font-extrabold">Gratuit</span>{" "}
-                  <span className="text-sm text-muted-foreground">{DUREE_ESSAI_JOURS} jours</span>
+                <p className="mt-1.5 text-xs text-muted-foreground">{t.landing.trialDesc}</p>
+                <p className="mt-5">
+                  <span className="font-display text-3xl font-extrabold">{t.common.free}</span>{" "}
+                  <span className="text-sm text-muted-foreground">
+                    {DUREE_ESSAI_JOURS} {t.common.days}
+                  </span>
                 </p>
                 <ul className="mt-6 flex-1 space-y-2.5 text-sm">
-                  {[
-                    `Accès complet pendant ${DUREE_ESSAI_JOURS} jours`,
-                    "Menu QR illimité & QR codes par table",
-                    "Commandes à table, cuisine, salle et caisse",
-                    "Paiements D-Money, Waafi & espèces",
-                  ].map((p) => (
-                    <li key={p} className="flex gap-2">
+                  {t.landing.trialPoints.map((p) => (
+                    <li key={p} className="flex gap-2.5">
                       <Check className="mt-0.5 size-4 shrink-0 text-primary" />
                       <span>{p}</span>
                     </li>
                   ))}
                 </ul>
-                <Button asChild className="mt-6 w-full rounded-2xl" variant="outline">
-                  <Link to="/inscription">Démarrer l'essai gratuit</Link>
+                <Button
+                  asChild
+                  className="mt-7 min-h-[44px] w-full rounded-2xl transition-all duration-200 active:scale-[0.98]"
+                  variant="outline"
+                >
+                  <Link to="/inscription">{t.landing.trialCta}</Link>
                 </Button>
               </div>
 
@@ -258,40 +259,50 @@ function Accueil() {
                 const f = TARIFS_FORFAITS[id];
                 const prix = annuel ? f.prixAnnuel : f.prixMensuel;
                 const estPro = id === "pro";
+                const nom = estPro ? t.landing.proName : t.landing.essentialName;
+                const desc = estPro ? t.landing.proDesc : t.landing.essentialDesc;
+                const badgeAnnuel = estPro
+                  ? t.landing.proBadgeAnnual
+                  : t.landing.essentialBadgeAnnual;
+                const points = estPro ? t.landing.proPoints : t.landing.essentialPoints;
+                const cta = estPro ? t.landing.proCta : t.landing.essentialCta;
                 return (
                   <div
                     key={f.id}
-                    className={`flex flex-col rounded-3xl border bg-card p-6 ${
-                      estPro ? "border-primary shadow-lg ring-1 ring-primary/20" : ""
+                    className={`flex flex-col rounded-3xl border bg-card p-6 transition-all duration-200 ${
+                      estPro
+                        ? "border-primary shadow-xl ring-2 ring-primary/15 md:-translate-y-1"
+                        : "shadow-sm hover:shadow-md"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="font-display text-xl font-bold">{f.nom}</h3>
-                      {estPro ? <Badge>Recommandé</Badge> : null}
+                      <h3 className="font-display text-xl font-bold">{nom}</h3>
+                      {estPro ? <Badge>{t.common.recommended}</Badge> : null}
                     </div>
-                    <p className="mt-1 text-xs text-muted-foreground">{f.sousTitre}</p>
-                    <div className="mt-4">
+                    <p className="mt-1.5 text-xs text-muted-foreground">{desc}</p>
+                    <div className="mt-5">
                       <p>
-                        <span className="font-display text-3xl font-extrabold">
+                        <span className="font-display text-3xl font-extrabold tabular-nums">
                           {formatFdj(prix)}
                         </span>{" "}
                         <span className="text-sm text-muted-foreground">
-                          {annuel ? "/ an" : "/ mois"}
+                          {annuel ? t.common.perYear : t.common.perMonth}
                         </span>
                       </p>
                       {annuel ? (
                         <p className="mt-2 inline-block rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                          {f.badgeAnnuel}
+                          {badgeAnnuel}
                         </p>
                       ) : (
                         <p className="mt-2 text-xs text-muted-foreground">
-                          Ou {formatFdj(f.prixAnnuel)}/an (2 mois offerts)
+                          {t.landing.orAnnualPrefix} {formatFdj(f.prixAnnuel)} {t.common.perYear} (
+                          {t.common.twoMonthsFree})
                         </p>
                       )}
                     </div>
                     <ul className="mt-6 flex-1 space-y-2.5 text-sm">
-                      {f.points.map((p) => (
-                        <li key={p} className="flex gap-2">
+                      {points.map((p) => (
+                        <li key={p} className="flex gap-2.5">
                           <Check className="mt-0.5 size-4 shrink-0 text-primary" />
                           <span>{p}</span>
                         </li>
@@ -299,26 +310,26 @@ function Accueil() {
                     </ul>
                     <Button
                       asChild
-                      className="mt-6 w-full rounded-2xl"
+                      className="mt-7 min-h-[44px] w-full rounded-2xl transition-all duration-200 active:scale-[0.98]"
                       variant={estPro ? "default" : "outline"}
                     >
-                      <Link to="/inscription">Choisir {f.nom}</Link>
+                      <Link to="/inscription">{cta}</Link>
                     </Button>
                   </div>
                 );
               })}
             </div>
 
-            <p className="mt-6 text-center text-xs text-muted-foreground">
-              Paiement par D-Money, Waafi, CAC Pay, SabaPay, EAB, BCI Pay ou espèces · Activation
-              rapide sur WhatsApp au <strong>{WHATSAPP_DALBO_QR_AFFICHE}</strong>.
+            <p className="mt-7 text-center text-xs text-muted-foreground">
+              {t.landing.paymentNote} · {t.landing.whatsappActivation}{" "}
+              <strong dir="ltr">{WHATSAPP_DALBO_QR_AFFICHE}</strong>.
             </p>
           </div>
         </section>
       </main>
 
       <footer className="border-t py-8 text-center text-xs text-muted-foreground">
-        © {annee} Dalbo QR — Djibouti
+        © {annee} {t.landing.footer}
       </footer>
     </div>
   );

@@ -44,6 +44,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { LIBELLE_ROLE, peutAcceder, type Espace } from "@/lib/auth";
 import { initiales, useEspace } from "@/lib/use-espace";
 import { LIBELLE_ABONNEMENT } from "@/lib/abonnement";
+import { useI18n } from "@/lib/i18n";
 
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   sonActif?: boolean;
@@ -64,7 +65,17 @@ export function AppSidebar({ sonActif = true, onToggleSon, ...props }: AppSideba
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const espace = useEspace();
+  const { t } = useI18n();
   const resto = espace?.restaurant;
+
+  const navLabels: Record<Espace, string> = {
+    "/plateforme": t.nav.platform,
+    "/admin": t.nav.admin,
+    "/serveur": t.nav.server,
+    "/cuisine": t.nav.kitchen,
+    "/caisse": t.nav.cashier,
+    "/qr": t.nav.qrCodes,
+  };
 
   async function deconnexion() {
     await queryClient.cancelQueries();
@@ -106,24 +117,23 @@ export function AppSidebar({ sonActif = true, onToggleSon, ...props }: AppSideba
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupLabel className="text-[11px] font-semibold uppercase tracking-wider text-sidebar-foreground/60">
-            Espaces
+            {t.nav.spaces}
           </SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {liens.map((item) => (
-                <SidebarMenuItem key={item.url}>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={currentPath === item.url}
-                    tooltip={item.title}
-                  >
-                    <Link to={item.url}>
-                      <item.icon className="size-4" />
-                      <span className="truncate">{item.title}</span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
+              {liens.map((item) => {
+                const label = navLabels[item.url] ?? item.title;
+                return (
+                  <SidebarMenuItem key={item.url}>
+                    <SidebarMenuButton asChild isActive={currentPath === item.url} tooltip={label}>
+                      <Link to={item.url}>
+                        <item.icon className="size-4" />
+                        <span className="truncate">{label}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                );
+              })}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
@@ -131,12 +141,12 @@ export function AppSidebar({ sonActif = true, onToggleSon, ...props }: AppSideba
         {resto ? (
           <SidebarGroup>
             <SidebarGroupLabel className="text-[11px] font-semibold uppercase tracking-wider text-sidebar-foreground/60">
-              Côté clients
+              {t.nav.clientSide}
             </SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
                 <SidebarMenuItem>
-                  <SidebarMenuButton asChild tooltip="Menu client">
+                  <SidebarMenuButton asChild tooltip={t.nav.clientMenu}>
                     <Link
                       to="/r/$slug"
                       params={{ slug: resto.slug }}
@@ -144,15 +154,15 @@ export function AppSidebar({ sonActif = true, onToggleSon, ...props }: AppSideba
                       target="_blank"
                     >
                       <ExternalLink className="size-4" />
-                      <span>Menu client</span>
+                      <span>{t.nav.clientMenu}</span>
                     </Link>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
                 <SidebarMenuItem>
-                  <SidebarMenuButton asChild tooltip="Carte imprimable">
+                  <SidebarMenuButton asChild tooltip={t.nav.printableMenu}>
                     <Link to="/r/$slug/carte" params={{ slug: resto.slug }}>
                       <Printer className="size-4" />
-                      <span>Carte imprimable</span>
+                      <span>{t.nav.printableMenu}</span>
                     </Link>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -199,11 +209,11 @@ export function AppSidebar({ sonActif = true, onToggleSon, ...props }: AppSideba
                   ) : (
                     <VolumeX className="mr-2 size-4" />
                   )}
-                  {sonActif ? "Signaux sonores actifs" : "Signaux sonores coupés"}
+                  {sonActif ? t.common.soundOn : t.common.soundOff}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => void deconnexion()}>
-                  <LogOut className="mr-2 size-4" /> Se déconnecter
+                  <LogOut className="mr-2 size-4" /> {t.common.logout}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>

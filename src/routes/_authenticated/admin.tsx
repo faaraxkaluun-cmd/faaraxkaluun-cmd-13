@@ -75,6 +75,7 @@ import {
   type ChampsMaj,
 } from "@/lib/offline-queue";
 import { validerPaiementMobile } from "@/lib/paiements.functions";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({
@@ -118,6 +119,7 @@ function correspond(commande: Commande, filtre: Filtre) {
 
 function VueAdmin() {
   const espace = useEspace();
+  const { t } = useI18n();
   const [commandes, setCommandes] = useState<Commande[]>([]);
   const [lignes, setLignes] = useState<Record<string, LigneCommande[]>>({});
   const [chargement, setChargement] = useState(true);
@@ -368,28 +370,26 @@ function VueAdmin() {
       <div className="border-b bg-card/50 px-4 py-4 md:px-6">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="font-display text-2xl font-bold tracking-tight text-foreground">
-              Commandes & Caisse
+            <h1 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+              {t.admin.heading}
             </h1>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Suivi en direct des tables, encaissements express et catalogue du restaurant
-            </p>
+            <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">{t.admin.subheading}</p>
           </div>
           <div className="flex items-center gap-2.5">
             <Button
               variant="outline"
               size="sm"
               onClick={() => void rechargerTout()}
-              className="h-8 gap-1.5 text-xs"
-              title="Rafraîchir les commandes"
+              className="h-9 gap-1.5 text-xs active:scale-[0.98]"
+              title={t.common.refresh}
             >
               <RefreshCw className={cn("size-3.5", chargement && "animate-spin")} />
-              <span className="hidden sm:inline">Actualiser</span>
+              <span className="hidden sm:inline">{t.common.refresh}</span>
             </Button>
-            <label className="flex cursor-pointer items-center gap-2 rounded-lg border bg-background px-2.5 py-1 text-xs text-muted-foreground hover:text-foreground">
+            <label className="flex h-9 cursor-pointer items-center gap-2 rounded-lg border bg-background px-2.5 text-xs text-muted-foreground hover:text-foreground">
               {son ? <Bell className="size-3.5 text-primary" /> : <BellOff className="size-3.5" />}
-              <span className="text-[11px] font-medium hidden sm:inline">
-                {son ? "Bip sonore" : "Muet"}
+              <span className="hidden text-[11px] font-medium sm:inline">
+                {son ? t.common.soundOn : t.common.soundOff}
               </span>
               <Switch
                 checked={son}
@@ -414,45 +414,42 @@ function VueAdmin() {
           >
             <p className="text-sm">
               {!enLigne ? (
-                <>
-                  <strong>Mode hors ligne.</strong> Les commandes déjà chargées restent consultables
-                  et vos actions seront envoyées au retour du réseau.
-                </>
+                <strong>{t.admin.offlineBanner}</strong>
               ) : (
-                <>
-                  <strong>{enAttente} modification(s) en attente</strong> de synchronisation.
-                </>
+                <strong>
+                  {enAttente} {t.admin.pendingSync}
+                </strong>
               )}
             </p>
             <Button
               size="sm"
               variant="outline"
-              className="rounded-full"
+              className="min-h-[40px] rounded-full"
               disabled={!enLigne || synchro}
               onClick={() => void synchroniser()}
             >
               <RefreshCw className={cn("size-4", synchro && "animate-spin")} />
-              Synchroniser
+              {t.admin.syncBtn}
             </Button>
           </div>
         ) : null}
 
         <section className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <StatCard label="Commandes actives" valeur={String(actives.length)} icone={Clock} />
-          <StatCard label="Total du jour" valeur={formatFdj(chiffreJour)} icone={CreditCard} />
-          <StatCard label="Servies" valeur={String(compteurs.servie)} icone={CheckCheck} />
+          <StatCard label={t.admin.activeOrders} valeur={String(actives.length)} icone={Clock} />
+          <StatCard label={t.admin.todayTotal} valeur={formatFdj(chiffreJour)} icone={CreditCard} />
+          <StatCard label={t.admin.served} valeur={String(compteurs.servie)} icone={CheckCheck} />
         </section>
 
-        <div className="flex flex-wrap gap-2 rounded-3xl border bg-card p-1.5 sm:rounded-full">
+        <div className="flex flex-nowrap gap-1.5 overflow-x-auto rounded-2xl border bg-card p-1.5 shadow-sm scrollbar-none sm:flex-wrap sm:rounded-full">
           {(
             [
-              ["direct", "Service en cours", LayoutList],
-              ["historique", "Historique par table", History],
-              ["menu", "Menu", UtensilsCrossed],
-              ["boutique", "Boutique", UtensilsCrossed],
-              ["promos", "Codes promo & Fidélité", Tag],
-              ["rapports", "Rapports financiers", BarChart3],
-              ["abonnement", "Mon abonnement", CreditCard],
+              ["direct", t.admin.tabs.direct, LayoutList],
+              ["historique", t.admin.tabs.historique, History],
+              ["menu", t.admin.tabs.menu, UtensilsCrossed],
+              ["boutique", t.admin.tabs.boutique, UtensilsCrossed],
+              ["promos", t.admin.tabs.promos, Tag],
+              ["rapports", t.admin.tabs.rapports, BarChart3],
+              ["abonnement", t.admin.tabs.abonnement, CreditCard],
             ] as [Onglet, string, typeof History][]
           ).map(([valeur, libelle, Icone]) => (
             <button
@@ -460,8 +457,10 @@ function VueAdmin() {
               type="button"
               onClick={() => setOnglet(valeur)}
               className={cn(
-                "inline-flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-medium transition-colors sm:text-sm",
-                onglet === valeur ? "bg-primary text-primary-foreground" : "hover:bg-secondary",
+                "inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-semibold transition-all duration-200 active:scale-[0.98] sm:flex-1 sm:text-sm",
+                onglet === valeur
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "text-foreground/80 hover:bg-secondary hover:text-foreground",
               )}
             >
               <Icone className="size-4 shrink-0" /> {libelle}
@@ -470,23 +469,23 @@ function VueAdmin() {
         </div>
 
         {(onglet === "direct" || onglet === "historique") && (
-          <div className="flex flex-wrap gap-2">
-            {FILTRES.map(([valeur, libelle]) => (
+          <div className="flex flex-nowrap gap-2 overflow-x-auto pb-1 scrollbar-none sm:flex-wrap">
+            {FILTRES.map(([valeur]) => (
               <button
                 key={valeur}
                 type="button"
                 onClick={() => setFiltre(valeur)}
                 className={cn(
-                  "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition-colors",
+                  "inline-flex min-h-[40px] shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-4 py-2 text-sm font-medium transition-all duration-200 active:scale-[0.98]",
                   filtre === valeur
-                    ? "border-primary bg-primary text-primary-foreground"
+                    ? "border-primary bg-primary text-primary-foreground shadow-sm"
                     : "bg-card hover:bg-secondary",
                 )}
               >
-                {libelle}
+                {t.admin.filters[valeur]}
                 <span
                   className={cn(
-                    "rounded-full px-2 text-xs",
+                    "rounded-full px-2 text-xs tabular-nums",
                     filtre === valeur ? "bg-primary-foreground/20" : "bg-secondary",
                   )}
                 >
@@ -516,7 +515,7 @@ function VueAdmin() {
         ) : onglet === "direct" ? (
           <section className="space-y-3">
             {enCours.length === 0 ? (
-              <VideMessage texte="Aucune commande en cours pour ce filtre." />
+              <VideMessage texte={t.admin.emptyOrders} />
             ) : (
               enCours.map((commande) => (
                 <CarteCommande
@@ -533,7 +532,7 @@ function VueAdmin() {
         ) : (
           <section className="space-y-3">
             {parTable.length === 0 ? (
-              <VideMessage texte="Aucune commande dans l'historique pour ce filtre." />
+              <VideMessage texte={t.admin.emptyHistory} />
             ) : (
               parTable.map(([table, liste]) => {
                 const ouvert = tablesOuvertes[table] ?? true;
@@ -631,6 +630,7 @@ function CarteCommande({
   onImprimer: (commande: Commande) => void;
   compacte?: boolean;
 }) {
+  const { t } = useI18n();
   const validerMobile = useServerFn(validerPaiementMobile);
   const annulee = commande.statut === "annulee";
 
@@ -764,23 +764,23 @@ function CarteCommande({
         <Button
           type="button"
           variant="outline"
-          className="rounded-full"
+          className="min-h-[40px] rounded-full active:scale-[0.98]"
           onClick={() => onImprimer(commande)}
         >
-          <Printer className="size-4" /> Imprimer ticket
+          <Printer className="size-4" /> {t.common.printTicket}
         </Button>
         {commande.statut === "nouvelle" ? (
           <Button
             variant="outline"
-            className="rounded-full"
+            className="min-h-[40px] rounded-full active:scale-[0.98]"
             onClick={() => void onMaj(commande.id, { statut: "en_preparation" })}
           >
-            <Clock className="size-4" /> En préparation
+            <Clock className="size-4" /> {t.admin.markPreparing}
           </Button>
         ) : null}
         {commande.statut !== "servie" && !annulee ? (
           <Button
-            className="rounded-full"
+            className="min-h-[40px] rounded-full active:scale-[0.98]"
             onClick={() =>
               void onMaj(commande.id, {
                 statut: "servie",
@@ -788,25 +788,25 @@ function CarteCommande({
               })
             }
           >
-            <CheckCheck className="size-4" /> Marquer servie
+            <CheckCheck className="size-4" /> {t.admin.markServed}
           </Button>
         ) : null}
         {commande.statut === "servie" || annulee ? (
           <Button
             variant="outline"
-            className="rounded-full"
+            className="min-h-[40px] rounded-full active:scale-[0.98]"
             onClick={() => void onMaj(commande.id, { statut: "en_preparation", servie_at: null })}
           >
-            <Hourglass className="size-4" /> Rouvrir
+            <Hourglass className="size-4" /> {t.admin.reopen}
           </Button>
         ) : null}
         {commande.statut_paiement === "en_attente" && !annulee ? (
           <Button
             variant="outline"
-            className="rounded-full"
+            className="min-h-[40px] rounded-full active:scale-[0.98]"
             onClick={() => void encaisserCommande()}
           >
-            <BadgeCheck className="size-4" /> Encaisser
+            <BadgeCheck className="size-4" /> {t.admin.collect}
           </Button>
         ) : null}
         {!annulee ? (
@@ -814,9 +814,9 @@ function CarteCommande({
             <AlertDialogTrigger asChild>
               <Button
                 variant="ghost"
-                className="rounded-full text-destructive hover:bg-destructive/10"
+                className="min-h-[40px] rounded-full text-destructive hover:bg-destructive/10"
               >
-                <Ban className="size-4" /> Annuler
+                <Ban className="size-4" /> {t.admin.cancelOrder}
               </Button>
             </AlertDialogTrigger>
             <AlertDialogContent>
@@ -854,12 +854,12 @@ function StatCard({
   icone: typeof Clock;
 }) {
   return (
-    <div className="rounded-3xl border bg-card p-4 shadow-sm">
+    <div className="rounded-3xl border bg-card p-4 shadow-sm transition-shadow duration-200 hover:shadow-md">
       <div className="flex items-center gap-2 text-muted-foreground">
-        <Icone className="size-4" />
-        <span className="text-xs font-medium">{label}</span>
+        <Icone className="size-4 shrink-0" />
+        <span className="truncate text-xs font-medium">{label}</span>
       </div>
-      <p className="mt-2 font-display text-2xl font-bold">{valeur}</p>
+      <p className="mt-2 font-display text-2xl font-extrabold tabular-nums sm:text-3xl">{valeur}</p>
     </div>
   );
 }
