@@ -23,6 +23,7 @@ import { ModalDiviserAddition } from "@/components/ModalDiviserAddition";
 import { RapportsFinanciers } from "@/components/admin/RapportsFinanciers";
 import { BandeauAppelsServeur } from "@/components/BandeauAppelsServeur";
 import { BadgeTypeCommande, BlocContactClient } from "@/components/InfoCommandeDistance";
+import { ModalPinEmploye } from "@/components/ModalPinEmploye";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -305,6 +306,11 @@ function Caisse() {
           <p className="text-sm text-muted-foreground">{t.caisse.subheading}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <ModalPinEmploye
+            restaurantId={restoId}
+            espaceKey="caisse"
+            nomParDefaut={espace?.nom_complet}
+          />
           {wakeLock.active ? (
             <span
               title="Écran maintenu allumé"

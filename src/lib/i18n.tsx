@@ -250,6 +250,7 @@ type Dictionnaire = {
       boutique: string;
       promos: string;
       rapports: string;
+      equipe: string;
       abonnement: string;
     };
     filters: {
@@ -266,6 +267,47 @@ type Dictionnaire = {
     reopen: string;
     collect: string;
     cancelOrder: string;
+  };
+  equipe: {
+    heading: string;
+    subheading: string;
+    addMember: string;
+    fullName: string;
+    email: string;
+    password: string;
+    phoneOptional: string;
+    pinOptional: string;
+    role: string;
+    roles: {
+      CUISINE: string;
+      SERVEUR: string;
+      CAISSIER: string;
+    };
+    createBtn: string;
+    creatingBtn: string;
+    statusActive: string;
+    statusSuspended: string;
+    pinConfigured: string;
+    noPin: string;
+    activate: string;
+    suspend: string;
+    setPin: string;
+    changePin: string;
+    savePin: string;
+    removeMember: string;
+    emptyTeam: string;
+    activityTitle: string;
+    activityEmpty: string;
+    totalMembers: string;
+    activeCount: string;
+    suspendedCount: string;
+    pinCount: string;
+    switchEmployeeBtn: string;
+    activeEmployee: string;
+    pinDialogTitle: string;
+    pinDialogDesc: string;
+    pinInvalid: string;
+    pinClear: string;
   };
   caisse: {
     heading: string;
@@ -602,6 +644,7 @@ const FR: Dictionnaire = {
       boutique: "Boutique",
       promos: "Promos & Fidélité",
       rapports: "Rapports",
+      equipe: "Équipe",
       abonnement: "Mon abonnement",
     },
     filters: {
@@ -618,6 +661,47 @@ const FR: Dictionnaire = {
     reopen: "Rouvrir",
     collect: "Encaisser",
     cancelOrder: "Annuler",
+  },
+  equipe: {
+    heading: "Gestion de l'équipe",
+    subheading: "Créez des accès Cuisine, Serveur et Caisse, gérez les codes PIN et les statuts.",
+    addMember: "Ajouter un employé",
+    fullName: "Nom complet",
+    email: "Identifiant e-mail",
+    password: "Mot de passe initial (8 car. min.)",
+    phoneOptional: "Téléphone (optionnel)",
+    pinOptional: "Code PIN 4 chiffres (optionnel)",
+    role: "Rôle",
+    roles: {
+      CUISINE: "Cuisine",
+      SERVEUR: "Serveur",
+      CAISSIER: "Caisse",
+    },
+    createBtn: "Créer l'accès",
+    creatingBtn: "Création…",
+    statusActive: "Actif",
+    statusSuspended: "Suspendu",
+    pinConfigured: "PIN configuré",
+    noPin: "Sans PIN",
+    activate: "Activer",
+    suspend: "Suspendre",
+    setPin: "Définir PIN",
+    changePin: "Changer PIN",
+    savePin: "Enregistrer le PIN",
+    removeMember: "Retirer",
+    emptyTeam: "Aucun employé ajouté pour le moment.",
+    activityTitle: "Journal d'activité récent",
+    activityEmpty: "Aucune activité enregistrée pour le moment.",
+    totalMembers: "Membres",
+    activeCount: "Actifs",
+    suspendedCount: "Suspendus",
+    pinCount: "PIN actifs",
+    switchEmployeeBtn: "Changer d'employé (PIN)",
+    activeEmployee: "Employé actif",
+    pinDialogTitle: "Déverrouillage rapide (PIN)",
+    pinDialogDesc: "Saisissez votre code personnel à 4 chiffres.",
+    pinInvalid: "Code PIN incorrect ou compte suspendu.",
+    pinClear: "Effacer",
   },
   caisse: {
     heading: "Caisse",
@@ -956,6 +1040,7 @@ const AR: Dictionnaire = {
       boutique: "المتجر",
       promos: "الخصومات والولاء",
       rapports: "التقارير",
+      equipe: "الفريق",
       abonnement: "اشتراكي",
     },
     filters: {
@@ -972,6 +1057,47 @@ const AR: Dictionnaire = {
     reopen: "إعادة فتح",
     collect: "تحصيل",
     cancelOrder: "إلغاء",
+  },
+  equipe: {
+    heading: "إدارة الفريق",
+    subheading: "أنشئ حسابات المطبخ والنادل والكاشير وتحكم في رموز PIN وحالة الحسابات.",
+    addMember: "إضافة موظف",
+    fullName: "الاسم الكامل",
+    email: "البريد الإلكتروني",
+    password: "كلمة المرور الأولية (8 أحرف على الأقل)",
+    phoneOptional: "الهاتف (اختياري)",
+    pinOptional: "رمز PIN من 4 أرقام (اختياري)",
+    role: "الدور",
+    roles: {
+      CUISINE: "المطبخ",
+      SERVEUR: "نادل",
+      CAISSIER: "كاشير",
+    },
+    createBtn: "إنشاء الحساب",
+    creatingBtn: "جارٍ الإنشاء…",
+    statusActive: "نشط",
+    statusSuspended: "معلّق",
+    pinConfigured: "PIN مفعّل",
+    noPin: "بدون PIN",
+    activate: "تفعيل",
+    suspend: "تعليق",
+    setPin: "تعيين PIN",
+    changePin: "تغيير PIN",
+    savePin: "حفظ الرمز",
+    removeMember: "إزالة",
+    emptyTeam: "لم تتم إضافة أي موظف بعد.",
+    activityTitle: "سجل النشاط الأخير",
+    activityEmpty: "لا يوجد نشاط مسجّل بعد.",
+    totalMembers: "الأعضاء",
+    activeCount: "نشطون",
+    suspendedCount: "معلّقون",
+    pinCount: "PIN مفعّل",
+    switchEmployeeBtn: "تبديل الموظف (PIN)",
+    activeEmployee: "الموظف النشط",
+    pinDialogTitle: "فتح سريع بالرمز (PIN)",
+    pinDialogDesc: "أدخل رمزك الشخصي المكوّن من 4 أرقام.",
+    pinInvalid: "رمز PIN غير صحيح أو الحساب معلّق.",
+    pinClear: "مسح",
   },
   caisse: {
     heading: "الكاشير",
@@ -1308,6 +1434,7 @@ const EN: Dictionnaire = {
       boutique: "Store",
       promos: "Promos & Loyalty",
       rapports: "Reports",
+      equipe: "Team",
       abonnement: "My subscription",
     },
     filters: {
@@ -1324,6 +1451,47 @@ const EN: Dictionnaire = {
     reopen: "Reopen",
     collect: "Checkout",
     cancelOrder: "Cancel",
+  },
+  equipe: {
+    heading: "Team management",
+    subheading: "Create Kitchen, Waiter and Cashier logins, manage PIN codes and account status.",
+    addMember: "Add employee",
+    fullName: "Full name",
+    email: "Email login",
+    password: "Initial password (min. 8 chars)",
+    phoneOptional: "Phone (optional)",
+    pinOptional: "4-digit PIN (optional)",
+    role: "Role",
+    roles: {
+      CUISINE: "Kitchen",
+      SERVEUR: "Waiter",
+      CAISSIER: "Cashier",
+    },
+    createBtn: "Create access",
+    creatingBtn: "Creating…",
+    statusActive: "Active",
+    statusSuspended: "Suspended",
+    pinConfigured: "PIN set",
+    noPin: "No PIN",
+    activate: "Activate",
+    suspend: "Suspend",
+    setPin: "Set PIN",
+    changePin: "Change PIN",
+    savePin: "Save PIN",
+    removeMember: "Remove",
+    emptyTeam: "No team members added yet.",
+    activityTitle: "Recent activity log",
+    activityEmpty: "No activity recorded yet.",
+    totalMembers: "Members",
+    activeCount: "Active",
+    suspendedCount: "Suspended",
+    pinCount: "PINs active",
+    switchEmployeeBtn: "Switch employee (PIN)",
+    activeEmployee: "Active employee",
+    pinDialogTitle: "Quick PIN unlock",
+    pinDialogDesc: "Enter your personal 4-digit code.",
+    pinInvalid: "Invalid PIN or suspended account.",
+    pinClear: "Clear",
   },
   caisse: {
     heading: "Cashier POS",
@@ -1660,6 +1828,7 @@ const SO: Dictionnaire = {
       boutique: "Dukaanka",
       promos: "Qiimo dhimis & Daacadnimo",
       rapports: "Warbixinno",
+      equipe: "Kooxda",
       abonnement: "Rukunkayga",
     },
     filters: {
@@ -1676,6 +1845,47 @@ const SO: Dictionnaire = {
     reopen: "Dib u fur",
     collect: "Qaado lacagta",
     cancelOrder: "Jooji",
+  },
+  equipe: {
+    heading: "Maamulka kooxda",
+    subheading: "Samee gelitaanka Jikada, Adeegaha iyo Khasnadda, maamul PIN-yada iyo xaaladaha.",
+    addMember: "Ku dar shaqaale",
+    fullName: "Magaca oo buuxa",
+    email: "Iimaylka gelitaanka",
+    password: "Erayga sirta ah (8 xaraf ugu yaraan)",
+    phoneOptional: "Telefoon (ikhtiyaari)",
+    pinOptional: "PIN 4 lambar ah (ikhtiyaari)",
+    role: "Doorka",
+    roles: {
+      CUISINE: "Jikada",
+      SERVEUR: "Adeegaha",
+      CAISSIER: "Khasnadda",
+    },
+    createBtn: "Samee gelitaanka",
+    creatingBtn: "Waa la samaynayaa…",
+    statusActive: "Shaqaynaya",
+    statusSuspended: "La hakiyay",
+    pinConfigured: "PIN waa diyaar",
+    noPin: "PIN la'aan",
+    activate: "Hawl-geli",
+    suspend: "Haki",
+    setPin: "Deji PIN",
+    changePin: "Beddel PIN",
+    savePin: "Keydi PIN-ka",
+    removeMember: "Ka saar",
+    emptyTeam: "Wali shaqaale laguma darin.",
+    activityTitle: "Diiwaanka dhaqdhaqaaqa dhow",
+    activityEmpty: "Wali ma jiro dhaqdhaqaaq la diiwaangeliyay.",
+    totalMembers: "Xubnaha",
+    activeCount: "Shaqaynaya",
+    suspendedCount: "La hakiyay",
+    pinCount: "PIN diyaar ah",
+    switchEmployeeBtn: "Beddel shaqaale (PIN)",
+    activeEmployee: "Shaqaalaha firfircoon",
+    pinDialogTitle: "Furid degdeg ah (PIN)",
+    pinDialogDesc: "Geli koodhkaaga 4-ta lambar ah.",
+    pinInvalid: "PIN khaldan ama akoon la hakiyay.",
+    pinClear: "Nadiifi",
   },
   caisse: {
     heading: "Khasnadda",

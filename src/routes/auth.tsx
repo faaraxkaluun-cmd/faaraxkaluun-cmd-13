@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { configurationRequise, creerPremierAdmin } from "@/lib/bootstrap.functions";
-import { ACCUEIL_PAR_ROLE, type Role } from "@/lib/auth";
+import { ACCUEIL_PAR_ROLE, MESSAGE_COMPTE_BLOQUE, type Role } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/auth")({
@@ -45,18 +45,19 @@ async function destinationPourUtilisateur(): Promise<string | null> {
   if (!u.user) return null;
   const { data: p } = await supabase
     .from("profiles")
-    .select("role, actif")
+    .select("role, actif, approuve_par_gerant")
     .eq("user_id", u.user.id)
     .maybeSingle();
-  if (!p || !p.actif) {
+  if (!p || !p.actif || p.approuve_par_gerant === false) {
     await supabase.auth.signOut();
-    throw new Error("Compte désactivé ou introuvable. Contactez votre administrateur.");
+    throw new Error(MESSAGE_COMPTE_BLOQUE);
   }
   return ACCUEIL_PAR_ROLE[p.role as Role];
 }
 
 function PageConnexion() {
   const { t } = useI18n();
+  const [raison, setRaison] = useState<string | null>(null);
   const navigate = useNavigate();
   const verifierConfig = useServerFn(configurationRequise);
   const creerAdmin = useServerFn(creerPremierAdmin);
@@ -70,6 +71,9 @@ function PageConnexion() {
   const [envoi, setEnvoi] = useState(false);
 
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      setRaison(new URLSearchParams(window.location.search).get("raison"));
+    }
     void verifierConfig()
       .then((r) => setPremiere(r.requise))
       .catch(() => {});
@@ -184,6 +188,14 @@ function PageConnexion() {
             </p>
           ) : null}
         </div>
+        {raison === "bloque" && vue === "connexion" ? (
+          <div
+            role="alert"
+            className="rounded-2xl border border-destructive/40 bg-destructive/10 px-3.5 py-2.5 text-xs font-medium text-destructive"
+          >
+            {MESSAGE_COMPTE_BLOQUE}
+          </div>
+        ) : null}
         {premiere && vue === "connexion" ? (
           <Input
             className="h-11 rounded-xl"

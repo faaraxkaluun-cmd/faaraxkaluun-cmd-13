@@ -16,6 +16,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { TicketImpression } from "@/components/TicketImpression";
 import { BadgeTypeCommande, BlocContactClient } from "@/components/InfoCommandeDistance";
+import { ModalPinEmploye } from "@/components/ModalPinEmploye";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -250,7 +251,12 @@ function EcranCuisine() {
               {t.cuisine.subheading}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <ModalPinEmploye
+              restaurantId={espace?.restaurant?.id}
+              espaceKey="cuisine"
+              nomParDefaut={espace?.nom_complet}
+            />
             {wakeLock.active ? (
               <span
                 title="Écran maintenu allumé"

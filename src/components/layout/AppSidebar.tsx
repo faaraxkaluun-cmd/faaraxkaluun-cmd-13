@@ -80,6 +80,13 @@ export function AppSidebar({ sonActif = true, onToggleSon, ...props }: AppSideba
   async function deconnexion() {
     await queryClient.cancelQueries();
     queryClient.clear();
+    try {
+      window.sessionStorage.removeItem("dalbo_employe_actif_cuisine");
+      window.sessionStorage.removeItem("dalbo_employe_actif_serveur");
+      window.sessionStorage.removeItem("dalbo_employe_actif_caisse");
+    } catch {
+      /* sessionStorage indisponible */
+    }
     await supabase.auth.signOut();
     void navigate({ to: "/auth", replace: true });
   }

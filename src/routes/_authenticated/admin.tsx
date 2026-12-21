@@ -32,6 +32,7 @@ import { GestionPlats } from "@/components/admin/GestionPlats";
 import { GestionBoutique } from "@/components/admin/GestionBoutique";
 import { GestionAbonnement } from "@/components/admin/GestionAbonnement";
 import { GestionPromosFidelite } from "@/components/admin/GestionPromosFidelite";
+import { GestionEquipe } from "@/components/admin/GestionEquipe";
 import { RapportsFinanciers } from "@/components/admin/RapportsFinanciers";
 import { MessageAbonnement } from "@/components/admin/MessageAbonnement";
 import { Button } from "@/components/ui/button";
@@ -99,7 +100,8 @@ export const Route = createFileRoute("/_authenticated/admin")({
 });
 
 type Filtre = "toutes" | "en_attente" | "paye" | "servie" | "annulee";
-type Onglet = "direct" | "historique" | "menu" | "boutique" | "promos" | "rapports" | "abonnement";
+type Onglet =
+  "direct" | "historique" | "menu" | "boutique" | "promos" | "rapports" | "equipe" | "abonnement";
 
 const FILTRES: [Filtre, string][] = [
   ["toutes", "Toutes"],
@@ -148,6 +150,7 @@ function VueAdmin() {
         tab === "direct" ||
         tab === "promos" ||
         tab === "rapports" ||
+        tab === "equipe" ||
         tab === "abonnement"
       ) {
         setOnglet(tab as Onglet);
@@ -449,6 +452,7 @@ function VueAdmin() {
               ["boutique", t.admin.tabs.boutique, UtensilsCrossed],
               ["promos", t.admin.tabs.promos, Tag],
               ["rapports", t.admin.tabs.rapports, BarChart3],
+              ["equipe", t.admin.tabs.equipe, Users],
               ["abonnement", t.admin.tabs.abonnement, CreditCard],
             ] as [Onglet, string, typeof History][]
           ).map(([valeur, libelle, Icone]) => (
@@ -498,6 +502,8 @@ function VueAdmin() {
 
         {onglet === "abonnement" ? (
           <GestionAbonnement />
+        ) : onglet === "equipe" ? (
+          <GestionEquipe />
         ) : onglet === "rapports" ? (
           <RapportsFinanciers />
         ) : onglet === "promos" ? (

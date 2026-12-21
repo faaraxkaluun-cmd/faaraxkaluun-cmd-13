@@ -329,6 +329,44 @@ export type Database = {
           },
         ];
       };
+      journal_equipe: {
+        Row: {
+          acteur_id: string | null;
+          action: string;
+          created_at: string;
+          details: string | null;
+          id: string;
+          restaurant_id: string;
+          user_id: string | null;
+        };
+        Insert: {
+          acteur_id?: string | null;
+          action: string;
+          created_at?: string;
+          details?: string | null;
+          id?: string;
+          restaurant_id: string;
+          user_id?: string | null;
+        };
+        Update: {
+          acteur_id?: string | null;
+          action?: string;
+          created_at?: string;
+          details?: string | null;
+          id?: string;
+          restaurant_id?: string;
+          user_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "journal_equipe_restaurant_id_fkey";
+            columns: ["restaurant_id"];
+            isOneToOne: false;
+            referencedRelation: "restaurants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       lignes_commande: {
         Row: {
           commande_id: string;
@@ -599,31 +637,37 @@ export type Database = {
       profiles: {
         Row: {
           actif: boolean;
+          approuve_par_gerant: boolean;
           created_at: string;
           id: string;
           nom_complet: string;
           restaurant_id: string | null;
           role: Database["public"]["Enums"]["app_role"];
+          telephone: string | null;
           updated_at: string;
           user_id: string;
         };
         Insert: {
           actif?: boolean;
+          approuve_par_gerant?: boolean;
           created_at?: string;
           id?: string;
           nom_complet?: string;
           restaurant_id?: string | null;
           role?: Database["public"]["Enums"]["app_role"];
+          telephone?: string | null;
           updated_at?: string;
           user_id: string;
         };
         Update: {
           actif?: boolean;
+          approuve_par_gerant?: boolean;
           created_at?: string;
           id?: string;
           nom_complet?: string;
           restaurant_id?: string | null;
           role?: Database["public"]["Enums"]["app_role"];
+          telephone?: string | null;
           updated_at?: string;
           user_id?: string;
         };
@@ -732,12 +776,20 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      basculer_statut_employe: {
+        Args: { p_actif: boolean; p_user_id: string };
+        Returns: Json;
+      };
       commande_ouverte_pour_ajout: {
         Args: { _commande_id: string; _jeton: string; _restaurant_id: string };
         Returns: boolean;
       };
       consulter_fidelite_client: {
         Args: { p_restaurant_id: string; p_telephone: string };
+        Returns: Json;
+      };
+      definir_pin_employe: {
+        Args: { p_pin: string; p_user_id: string };
         Returns: Json;
       };
       get_auth_restaurant_id: { Args: never; Returns: string };
@@ -769,6 +821,10 @@ export type Database = {
       };
       valider_demande_abonnement: {
         Args: { p_decision: string; p_demande_id: string; p_note?: string | null };
+        Returns: Json;
+      };
+      verifier_pin_employe: {
+        Args: { p_pin: string; p_restaurant_id: string };
         Returns: Json;
       };
     };

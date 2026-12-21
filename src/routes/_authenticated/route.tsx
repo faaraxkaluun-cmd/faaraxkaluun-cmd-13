@@ -17,7 +17,7 @@
 // Edit freely. This file is only re-injected when deleted entirely.
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
-import { ACCUEIL_PAR_ROLE, peutAcceder, type Espace, type Role } from "@/lib/auth";
+import { ACCUEIL_PAR_ROLE, peutAcceder, type Role } from "@/lib/auth";
 import { DashboardShell } from "@/components/layout/DashboardShell";
 
 // Lovable's Supabase auth scaffolds use `/auth`; change this if the app uses another sign-in route.
@@ -30,16 +30,17 @@ export const Route = createFileRoute("/_authenticated")({
     if (error || !data?.user) throw redirect({ to: SIGN_IN_ROUTE });
     const { data: p } = await supabase
       .from("profiles")
-      .select("role, actif")
+      .select("role, actif, approuve_par_gerant")
       .eq("user_id", data.user.id)
       .maybeSingle();
-    if (!p || !p.actif) {
+    if (!p || !p.actif || p.approuve_par_gerant === false) {
       await supabase.auth.signOut();
-      throw redirect({ to: SIGN_IN_ROUTE });
+      throw redirect({ href: `${SIGN_IN_ROUTE}?raison=bloque` });
     }
     const role = p.role as Role;
-    const espace = location.pathname as Espace;
-    if (!peutAcceder(role, espace)) throw redirect({ to: ACCUEIL_PAR_ROLE[role] });
+    if (!peutAcceder(role, location.pathname)) {
+      throw redirect({ to: ACCUEIL_PAR_ROLE[role] });
+    }
     return { user: data.user, role };
   },
   component: () => (

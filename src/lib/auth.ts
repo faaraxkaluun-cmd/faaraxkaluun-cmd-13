@@ -18,7 +18,13 @@ export const LIBELLE_ROLE: Record<Role, string> = {
   CAISSIER: "Caissier",
 };
 
+export type RoleEquipe = "CUISINE" | "SERVEUR" | "CAISSIER";
+
+export const ROLES_EQUIPE_ASSIGNABLES: RoleEquipe[] = ["CUISINE", "SERVEUR", "CAISSIER"];
+
 export const ROLES_EMPLOYE: Role[] = ["ADMIN_RESTAURANT", "SERVEUR", "CUISINE", "CAISSIER"];
+
+export const MESSAGE_COMPTE_BLOQUE = "Compte en attente de validation ou désactivé par le gérant.";
 
 export type Espace = "/plateforme" | "/admin" | "/serveur" | "/cuisine" | "/caisse" | "/qr";
 
@@ -40,6 +46,13 @@ const ACCES: Record<Espace, Role[]> = {
   "/qr": ["ADMIN_RESTAURANT"],
 };
 
-export function peutAcceder(role: Role, espace: Espace): boolean {
-  return ACCES[espace].includes(role);
+export function normaliserEspace(chemin: string): Espace | null {
+  const propre = chemin.length > 1 ? chemin.replace(/\/+$/, "") : chemin;
+  return propre in ACCES ? (propre as Espace) : null;
+}
+
+export function peutAcceder(role: Role, espace: string): boolean {
+  const cible = normaliserEspace(espace);
+  if (!cible) return false;
+  return ACCES[cible].includes(role);
 }

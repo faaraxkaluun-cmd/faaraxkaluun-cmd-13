@@ -34,10 +34,17 @@ export function useEspace(): EspaceCourant | null {
       if (!u.user) return;
       const { data: p } = await supabase
         .from("profiles")
-        .select("nom_complet, role, restaurant_id")
+        .select("nom_complet, role, restaurant_id, actif, approuve_par_gerant")
         .eq("user_id", u.user.id)
         .maybeSingle();
       if (!p) return;
+      if (!p.actif || p.approuve_par_gerant === false) {
+        await supabase.auth.signOut();
+        if (typeof window !== "undefined") {
+          window.location.replace("/auth?raison=bloque");
+        }
+        return;
+      }
       let restaurant: RestaurantCourant | null = null;
       if (p.restaurant_id) {
         const { data: r } = await supabase

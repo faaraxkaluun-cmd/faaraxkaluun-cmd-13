@@ -28,6 +28,7 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { jouerBip } from "@/lib/menu";
 import { useEspace } from "@/lib/use-espace";
+import { ACCUEIL_PAR_ROLE } from "@/lib/auth";
 import { InstallAppButton } from "@/components/InstallAppButton";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { useI18n } from "@/lib/i18n";
@@ -137,7 +138,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
                   <BreadcrumbItem>
                     <BreadcrumbLink asChild>
                       <Link
-                        to="/admin"
+                        to={espace ? ACCUEIL_PAR_ROLE[espace.role] : "/auth"}
                         className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
                       >
                         <Store className="size-3.5" />
