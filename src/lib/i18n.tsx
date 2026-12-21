@@ -201,6 +201,20 @@ type Dictionnaire = {
     chooseTableCall: string;
     chooseTableBill: string;
     chooseTableDesc: string;
+    allCategories: string;
+    searchPlaceholder: string;
+    noSearchResults: string;
+    clearSearch: string;
+    inStock: string;
+    lowStock: string;
+    openNow: string;
+    closedNow: string;
+    loyaltyActive: string;
+    deliveryLabel: string;
+    myCart: string;
+    viewCart: string;
+    lightMode: string;
+    darkMode: string;
   };
   // Navigation & Dashboards
   nav: {
@@ -540,6 +554,20 @@ const FR: Dictionnaire = {
     chooseTableCall: "Appeler le serveur — Table ?",
     chooseTableBill: "Demander l'addition — Table ?",
     chooseTableDesc: "Indiquez votre numéro de table pour prévenir le serveur immédiatement.",
+    allCategories: "Tous",
+    searchPlaceholder: "Rechercher un plat…",
+    noSearchResults: "Aucun plat ne correspond à votre recherche.",
+    clearSearch: "Effacer",
+    inStock: "En stock",
+    lowStock: "Dernières portions",
+    openNow: "Ouvert",
+    closedNow: "Fermé",
+    loyaltyActive: "Fidélité active",
+    deliveryLabel: "Livraison",
+    myCart: "Mon panier",
+    viewCart: "Voir le panier",
+    lightMode: "Activer le mode clair",
+    darkMode: "Activer le mode sombre",
   },
   nav: {
     spaces: "Espaces",
@@ -880,6 +908,20 @@ const AR: Dictionnaire = {
     chooseTableCall: "استدعاء النادل — رقم الطاولة؟",
     chooseTableBill: "طلب الفاتورة — رقم الطاولة؟",
     chooseTableDesc: "حدد رقم طاولتك لإبلاغ النادل فوراً.",
+    allCategories: "الكل",
+    searchPlaceholder: "ابحث عن طبق…",
+    noSearchResults: "لا توجد أطباق تطابق بحثك.",
+    clearSearch: "مسح",
+    inStock: "متوفر",
+    lowStock: "آخر الحصص",
+    openNow: "مفتوح",
+    closedNow: "مغلق",
+    loyaltyActive: "الولاء مفعّل",
+    deliveryLabel: "توصيل",
+    myCart: "سلتي",
+    viewCart: "عرض السلة",
+    lightMode: "تفعيل الوضع الفاتح",
+    darkMode: "تفعيل الوضع الداكن",
   },
   nav: {
     spaces: "المساحات",
@@ -1218,6 +1260,20 @@ const EN: Dictionnaire = {
     chooseTableCall: "Call waiter — Table?",
     chooseTableBill: "Request bill — Table?",
     chooseTableDesc: "Pick your table number to notify the waiter right away.",
+    allCategories: "All",
+    searchPlaceholder: "Search a dish…",
+    noSearchResults: "No dishes match your search.",
+    clearSearch: "Clear",
+    inStock: "In stock",
+    lowStock: "Low stock",
+    openNow: "Open",
+    closedNow: "Closed",
+    loyaltyActive: "Loyalty active",
+    deliveryLabel: "Delivery",
+    myCart: "My cart",
+    viewCart: "View cart",
+    lightMode: "Switch to light mode",
+    darkMode: "Switch to dark mode",
   },
   nav: {
     spaces: "Workspaces",
@@ -1556,6 +1612,20 @@ const SO: Dictionnaire = {
     chooseTableCall: "Wac adeegaha — Miis?",
     chooseTableBill: "Codso biilka — Miis?",
     chooseTableDesc: "Dooro lambarka miiskaaga si adeegaha isla markiiba loo wargeliyo.",
+    allCategories: "Dhammaan",
+    searchPlaceholder: "Raadi cunto…",
+    noSearchResults: "Ma jirto cunto u dhiganta raadintaada.",
+    clearSearch: "Nadiifi",
+    inStock: "Diyaar",
+    lowStock: "In yar oo hadhay",
+    openNow: "Furan",
+    closedNow: "Xiran",
+    loyaltyActive: "Daacadnimo shaqaynaysa",
+    deliveryLabel: "Gaarsiin",
+    myCart: "Dambiishayda",
+    viewCart: "Eeg dambiisha",
+    lightMode: "Daar habka iftiinka",
+    darkMode: "Daar habka mugdiga",
   },
   nav: {
     spaces: "Qaybaha",

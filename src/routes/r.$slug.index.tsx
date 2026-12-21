@@ -4,7 +4,6 @@ import { toast } from "sonner";
 import {
   Minus,
   Plus,
-  ShoppingBasket,
   QrCode,
   Utensils,
   Banknote,
@@ -21,6 +20,8 @@ import {
   Receipt,
   Clock,
   Gift,
+  MessageCircle,
+  Search,
   Tag,
   X,
 } from "lucide-react";
@@ -47,9 +48,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { PhotoPlatFlottante, resoudreImagePlat } from "@/components/PhotoPlatFlottante";
+import { CartePlatMenu } from "@/components/CartePlatMenu";
+import { resoudreImagePlat } from "@/components/PhotoPlatFlottante";
 import { TicketImpression } from "@/components/TicketImpression";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import {
@@ -61,6 +64,7 @@ import {
   genererJetonSuivi,
   LIBELLE_PAIEMENT,
   LIBELLE_STATUT_PAIEMENT,
+  lienWhatsAppClient,
   modesPaiementActifs,
   normaliserOptionsConfig,
   normaliserTelephoneClient,
@@ -204,6 +208,7 @@ function VueClient() {
   const [plats, setPlats] = useState<Plat[]>([]);
   const [chargement, setChargement] = useState(true);
   const [categorieActive, setCategorieActive] = useState<string | null>(null);
+  const [recherche, setRecherche] = useState("");
   const [table, setTable] = useState<number | null>(tableQr ?? null);
   const [panier, setPanier] = useState<LignePanier[]>([]);
   const [panierOuvert, setPanierOuvert] = useState(false);
@@ -364,7 +369,6 @@ function VueClient() {
       setOffres((promos.data ?? []).filter((o) => offreValide(o)));
       setCategories((cats.data as Categorie[]) ?? []);
       setPlats((dishes.data as Plat[]) ?? []);
-      setCategorieActive(((cats.data as Categorie[]) ?? [])[0]?.id ?? null);
       setChargement(false);
     })();
     return () => {
@@ -834,7 +838,17 @@ function VueClient() {
     setTicketCible({ commande: commandeAvecNote, lignes: lignesRecu });
   }
 
-  const platsAffiches = plats.filter((p) => p.categorie_id === categorieActive);
+  const requeteNorm = recherche.trim().toLowerCase();
+  const platsAffiches = plats.filter((p) => {
+    if (categorieActive !== null && p.categorie_id !== categorieActive) return false;
+    if (!requeteNorm) return true;
+    const nom = p.nom.toLowerCase();
+    const desc = (p.description ?? "").toLowerCase();
+    return nom.includes(requeteNorm) || desc.includes(requeteNorm);
+  });
+  const urlWhatsAppResto = resto?.telephone
+    ? lienWhatsAppClient(resto.telephone, `Bonjour ${resto.nom},`)
+    : null;
 
   if (resto === null) {
     return (
@@ -853,34 +867,83 @@ function VueClient() {
   const cdAddition = secondesRestantesCooldown("addition");
 
   return (
-    <div className="min-h-screen bg-background pb-28">
-      <header className="texture-grain relative overflow-hidden bg-sidebar px-4 pb-10 pt-6 text-sidebar-foreground sm:px-5 sm:pt-8">
-        <div className="mx-auto max-w-2xl">
+    <div className="min-h-screen bg-background pb-32 transition-colors duration-200">
+      <header className="texture-grain relative overflow-hidden bg-sidebar px-4 pb-10 pt-6 text-sidebar-foreground transition-colors duration-200 sm:px-6 sm:pt-8">
+        <div className="mx-auto max-w-5xl">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="inline-flex items-center gap-2 rounded-full bg-sidebar-accent px-3 py-1 text-xs font-medium uppercase tracking-widest">
               <QrCode className="size-3.5" /> {t.menu.qrBadge}
             </span>
-            <div className="flex items-center gap-2 sm:gap-3">
+            <div className="flex items-center gap-2">
               <LanguageSwitcher variant="dark" />
+              <ThemeToggle
+                variant="dark"
+                labelLight={t.menu.lightMode}
+                labelDark={t.menu.darkMode}
+              />
               <InstallAppButton />
             </div>
           </div>
-          <div className="mt-5 flex items-center gap-3">
+          <div className="mt-5 flex items-center gap-3.5">
             {resto?.logo_url ? (
               <img
                 src={resto.logo_url}
                 alt=""
-                className="size-14 rounded-2xl object-cover shadow-md"
+                className="size-14 shrink-0 rounded-2xl object-cover shadow-md ring-2 ring-sidebar-foreground/15 sm:size-16"
               />
             ) : null}
-            <h1 className="text-3xl font-extrabold leading-tight sm:text-4xl">
-              {resto?.nom ?? "…"}
-            </h1>
+            <div className="min-w-0">
+              <h1 className="truncate text-2xl font-extrabold leading-tight sm:text-4xl">
+                {resto?.nom ?? "…"}
+              </h1>
+              <p className="mt-1 max-w-xl text-xs text-sidebar-foreground/75 sm:text-sm">
+                {resto?.adresse ? `${resto.adresse} — ` : ""}
+                {t.menu.subtitle}
+              </p>
+            </div>
           </div>
-          <p className="mt-2 max-w-md text-sm text-sidebar-foreground/75">
-            {resto?.adresse ? `${resto.adresse} — ` : ""}
-            {t.menu.subtitle}
-          </p>
+
+          {resto ? (
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold",
+                  ferme
+                    ? "border-destructive/40 bg-destructive/20 text-destructive-foreground"
+                    : "border-emerald-400/35 bg-emerald-500/20 text-emerald-100",
+                )}
+              >
+                <span
+                  className={cn("size-2 rounded-full", ferme ? "bg-red-400" : "bg-emerald-400")}
+                  aria-hidden="true"
+                />
+                {ferme ? t.menu.closedNow : t.menu.openNow}
+                {etatOuverture?.resumeHoraires ? (
+                  <span className="font-normal opacity-85">· {etatOuverture.resumeHoraires}</span>
+                ) : null}
+              </span>
+
+              {resto.fidelite_active ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-sidebar-primary/40 bg-sidebar-primary/20 px-2.5 py-1 text-xs font-semibold text-sidebar-foreground">
+                  <Gift className="size-3.5 text-sidebar-primary" aria-hidden="true" />
+                  {t.menu.loyaltyActive}
+                </span>
+              ) : null}
+
+              {urlWhatsAppResto ? (
+                <a
+                  href={urlWhatsAppResto}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-sidebar-foreground/20 bg-sidebar-accent/70 px-2.5 py-1 text-xs font-semibold text-sidebar-foreground transition-colors hover:bg-sidebar-foreground/15"
+                >
+                  <MessageCircle className="size-3.5 text-emerald-400" aria-hidden="true" />
+                  WhatsApp
+                </a>
+              ) : null}
+            </div>
+          ) : null}
+
           {ferme ? (
             <div className="mt-4 flex items-start gap-3 rounded-2xl border border-destructive/40 bg-destructive px-4 py-3 text-destructive-foreground">
               <Clock className="mt-0.5 size-5 shrink-0" />
@@ -897,7 +960,7 @@ function VueClient() {
         </div>
       </header>
 
-      <main className="mx-auto -mt-6 max-w-2xl space-y-6 px-4">
+      <main className="mx-auto -mt-6 max-w-5xl space-y-5 px-4 sm:px-6">
         {suivis.length > 0 ? (
           <section className="space-y-2 rounded-3xl border bg-card p-4 shadow-sm">
             <h2 className="text-sm font-bold">{t.menu.orderTracking}</h2>
@@ -1030,39 +1093,96 @@ function VueClient() {
           </section>
         ) : null}
 
-        <nav className="sticky top-0 z-20 -mx-4 bg-background/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/85">
-          <div className="flex gap-2 overflow-x-auto pb-0.5 scrollbar-none">
-            {chargement
-              ? Array.from({ length: 4 }).map((_, i) => (
-                  <Skeleton key={i} className="h-10 w-28 shrink-0 rounded-full" />
-                ))
-              : categories.map((c) => (
+        <div className="sticky top-0 z-20 -mx-4 space-y-2.5 border-b border-border/40 bg-background/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/85 sm:-mx-6 sm:px-6">
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              type="search"
+              value={recherche}
+              onChange={(e) => setRecherche(e.target.value)}
+              placeholder={t.menu.searchPlaceholder}
+              aria-label={t.menu.searchPlaceholder}
+              className="h-11 rounded-2xl border-border/80 bg-card pe-10 ps-10 text-sm shadow-sm focus-visible:ring-primary/40"
+            />
+            {recherche ? (
+              <button
+                type="button"
+                onClick={() => setRecherche("")}
+                aria-label={t.menu.clearSearch}
+                className="absolute end-2 top-1/2 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+              >
+                <X className="size-4" aria-hidden="true" />
+              </button>
+            ) : null}
+          </div>
+
+          <nav aria-label="Catégories" className="flex gap-2 overflow-x-auto pb-0.5 scrollbar-none">
+            {chargement ? (
+              Array.from({ length: 4 }).map((_, i) => (
+                <Skeleton key={i} className="h-10 w-24 shrink-0 rounded-full" />
+              ))
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setCategorieActive(null)}
+                  className={cn(
+                    "min-h-[40px] shrink-0 whitespace-nowrap rounded-full border px-4 py-2 text-sm font-semibold transition-all duration-200 active:scale-[0.97]",
+                    categorieActive === null
+                      ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                      : "border-border/80 bg-card text-foreground hover:bg-secondary",
+                  )}
+                >
+                  {t.menu.allCategories}
+                </button>
+                {categories.map((c) => (
                   <button
                     key={c.id}
                     type="button"
                     onClick={() => setCategorieActive(c.id)}
                     className={cn(
-                      "min-h-[40px] shrink-0 whitespace-nowrap rounded-full border px-4 py-2 text-sm font-medium transition-all duration-200 active:scale-[0.98]",
+                      "min-h-[40px] shrink-0 whitespace-nowrap rounded-full border px-4 py-2 text-sm font-semibold transition-all duration-200 active:scale-[0.97]",
                       categorieActive === c.id
                         ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                        : "bg-card text-foreground hover:bg-secondary",
+                        : "border-border/80 bg-card text-foreground hover:bg-secondary",
                     )}
                   >
                     {c.nom}
                   </button>
                 ))}
-          </div>
-        </nav>
+              </>
+            )}
+          </nav>
+        </div>
 
-        <section className="grid gap-7 pt-5 sm:grid-cols-2">
+        <section className="grid grid-cols-2 gap-3 pt-1 sm:gap-4 md:grid-cols-3">
           {chargement ? (
-            Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-64 w-full rounded-3xl" />
+            Array.from({ length: 6 }).map((_, i) => (
+              <Skeleton key={i} className="h-56 w-full rounded-2xl sm:h-64" />
             ))
           ) : platsAffiches.length === 0 ? (
-            <p className="py-10 text-center text-sm text-muted-foreground sm:col-span-2">
-              {t.menu.noDishInCategory}
-            </p>
+            <div className="col-span-2 rounded-2xl border border-dashed bg-card/60 px-4 py-12 text-center md:col-span-3">
+              <p className="text-sm text-muted-foreground">
+                {requeteNorm ? t.menu.noSearchResults : t.menu.noDishInCategory}
+              </p>
+              {requeteNorm ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="mt-3 rounded-full"
+                  onClick={() => {
+                    setRecherche("");
+                    setCategorieActive(null);
+                  }}
+                >
+                  {t.menu.clearSearch}
+                </Button>
+              ) : null}
+            </div>
           ) : (
             platsAffiches.map((plat) => {
               const aOptions = normaliserOptionsConfig(plat.options_config).length > 0;
@@ -1070,103 +1190,28 @@ function VueClient() {
               const qteTotale = lignesPlat.reduce((s, l) => s + l.quantite, 0);
               const ligneSimple = !aOptions ? lignesPlat[0] : undefined;
               const stock = plat.stock_portions ?? null;
-              const epuise = !plat.disponible || stock === 0;
-              const stockFaible = !epuise && stock !== null && stock > 0 && stock <= 5;
               const stockAtteint = stock !== null && qteTotale >= stock;
               return (
-                <article
+                <CartePlatMenu
                   key={plat.id}
-                  className={cn(
-                    "group flex flex-col rounded-3xl border bg-card pb-4 shadow-sm transition-shadow duration-300 hover:shadow-lg",
-                    epuise && "opacity-75",
-                  )}
-                >
-                  <PhotoPlatFlottante
-                    src={plat.image_url}
-                    alt={plat.nom}
-                    onClick={() => setPlatApercu(plat)}
-                  />
-                  <div className="flex flex-1 flex-col px-4 pt-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <h3 className="text-base font-bold leading-snug">{plat.nom}</h3>
-                      {epuise ? (
-                        <Badge variant="destructive" className="shrink-0 rounded-full text-[11px]">
-                          {t.common.soldOut}
-                        </Badge>
-                      ) : stockFaible ? (
-                        <Badge
-                          variant="outline"
-                          className="shrink-0 rounded-full border-amber-500/60 bg-amber-500/15 text-[11px] font-semibold text-amber-700 dark:text-amber-300"
-                        >
-                          {stock} {t.common.stockLeft}
-                        </Badge>
-                      ) : null}
-                    </div>
-                    {plat.description ? (
-                      <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
-                        {plat.description}
-                      </p>
-                    ) : null}
-                    {aOptions && !epuise ? (
-                      <p className="mt-1 text-xs font-medium text-primary">
-                        {t.menu.optionsAvailable}
-                      </p>
-                    ) : null}
-                    <div className="mt-auto flex items-center justify-between gap-3 pt-4">
-                      <span className="font-display text-lg font-bold tabular-nums text-primary">
-                        {formatFdj(plat.prix_fdj)}
-                      </span>
-                      {epuise ? (
-                        <Button className="rounded-full" size="sm" variant="secondary" disabled>
-                          {t.common.soldOut}
-                        </Button>
-                      ) : aOptions ? (
-                        <Button
-                          className="min-h-[40px] rounded-full px-4 transition-all duration-200 active:scale-[0.97]"
-                          size="sm"
-                          disabled={ferme || stockAtteint}
-                          onClick={() => gererClicAjout(plat)}
-                        >
-                          <Plus className="size-4" />
-                          {qteTotale > 0 ? `${t.common.add} (${qteTotale})` : t.common.add}
-                        </Button>
-                      ) : ligneSimple ? (
-                        <div className="flex items-center gap-2 rounded-full border bg-secondary p-1">
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="size-9 rounded-full active:scale-[0.95]"
-                            onClick={() => modifierQuantite(ligneSimple.cle, -1)}
-                            aria-label={`Retirer un ${plat.nom}`}
-                          >
-                            <Minus className="size-4" />
-                          </Button>
-                          <span className="w-5 text-center text-sm font-bold tabular-nums">
-                            {ligneSimple.quantite}
-                          </span>
-                          <Button
-                            size="icon"
-                            className="size-9 rounded-full active:scale-[0.95]"
-                            disabled={ferme || stockAtteint}
-                            onClick={() => modifierQuantite(ligneSimple.cle, 1)}
-                            aria-label={`Ajouter un ${plat.nom}`}
-                          >
-                            <Plus className="size-4" />
-                          </Button>
-                        </div>
-                      ) : (
-                        <Button
-                          className="min-h-[40px] rounded-full px-4 transition-all duration-200 active:scale-[0.97]"
-                          size="sm"
-                          disabled={ferme}
-                          onClick={() => gererClicAjout(plat)}
-                        >
-                          <Plus className="size-4" /> {t.common.add}
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                </article>
+                  plat={plat}
+                  ferme={ferme}
+                  quantite={qteTotale}
+                  hasOptions={aOptions}
+                  stockAtteint={stockAtteint}
+                  onApercu={(p) => setPlatApercu(p)}
+                  onAjouter={(p) => gererClicAjout(p)}
+                  onDecrementer={
+                    ligneSimple ? () => modifierQuantite(ligneSimple.cle, -1) : undefined
+                  }
+                  labels={{
+                    inStock: t.menu.inStock,
+                    lowStock: t.menu.lowStock,
+                    soldOut: t.common.soldOut,
+                    optionsAvailable: t.menu.optionsAvailable,
+                    add: t.common.add,
+                  }}
+                />
               );
             })
           )}
@@ -1196,18 +1241,28 @@ function VueClient() {
         ) : null}
       </main>
 
-      {nbArticles > 0 ? (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(0,0,0,0.08)] backdrop-blur">
-          <Button
-            className="mx-auto flex h-14 w-full max-w-2xl items-center justify-between rounded-2xl px-5 text-base shadow-md transition-all duration-200 active:scale-[0.98]"
+      {nbArticles > 0 && !panierOuvert ? (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border/80 bg-card/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_28px_rgba(0,0,0,0.12)] backdrop-blur">
+          <button
+            type="button"
             onClick={() => setPanierOuvert(true)}
+            className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-3 rounded-2xl bg-primary px-4 text-primary-foreground shadow-md transition-all duration-200 hover:bg-primary/95 active:scale-[0.98]"
           >
-            <span className="inline-flex items-center gap-2">
-              <ShoppingBasket className="size-5" />
-              {t.menu.viewOrder} ({nbArticles})
+            <span className="inline-flex min-w-0 items-center gap-2.5">
+              <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-primary-foreground/20 text-xs font-extrabold tabular-nums">
+                {nbArticles}
+              </span>
+              <span className="truncate text-sm font-bold sm:text-base">{t.menu.myCart}</span>
             </span>
-            <span className="font-bold tabular-nums">{formatFdj(totalFinal)}</span>
-          </Button>
+            <span className="inline-flex shrink-0 items-center gap-3">
+              <span className="font-display text-sm font-extrabold tabular-nums sm:text-base">
+                {formatFdj(totalFinal)}
+              </span>
+              <span className="rounded-xl bg-primary-foreground/15 px-3 py-1.5 text-xs font-bold sm:text-sm">
+                {t.menu.viewCart}
+              </span>
+            </span>
+          </button>
         </div>
       ) : null}
 

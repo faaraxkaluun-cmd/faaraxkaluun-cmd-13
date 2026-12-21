@@ -6,14 +6,16 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  Gift,
   Loader2,
   MapPin,
   MessageCircle,
-  Minus,
   Phone,
   Plus,
+  Search,
   ShoppingBag,
   Store,
+  X,
 } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -29,13 +31,19 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { PhotoPlatFlottante, resoudreImagePlat } from "@/components/PhotoPlatFlottante";
+import { CartePlatMenu } from "@/components/CartePlatMenu";
+import { resoudreImagePlat } from "@/components/PhotoPlatFlottante";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import {
   estModePaiementNumerique,
+  estRestaurantOuvert,
   formatFdj,
   genererJetonSuivi,
   LIBELLE_PAIEMENT,
+  lienWhatsAppClient,
   modesPaiementActifs,
   type Categorie,
   type ComptesPaiementConfig,
@@ -65,6 +73,11 @@ type Resto = {
   logo_url: string | null;
   photo_url: string | null;
   horaires: string | null;
+  horaires_auto?: boolean | null;
+  heure_ouverture?: string | null;
+  heure_fermeture?: string | null;
+  jours_fermes?: number[] | null;
+  fidelite_active?: boolean | null;
   adresse: string | null;
   telephone: string | null;
   statut_abonnement: string;
@@ -76,10 +89,15 @@ type Resto = {
 
 function Boutique() {
   const { slug } = Route.useParams();
+  const { t } = useI18n();
   const [resto, setResto] = useState<Resto | null | undefined>(undefined);
   const [categories, setCategories] = useState<Categorie[]>([]);
   const [plats, setPlats] = useState<Plat[]>([]);
+  const [categorieActive, setCategorieActive] = useState<string | null>(null);
+  const [recherche, setRecherche] = useState("");
   const [panier, setPanier] = useState<Record<string, number>>({});
+  const [panierVisible, setPanierVisible] = useState(false);
+  const [maintenant, setMaintenant] = useState<Date>(() => new Date());
   const [type, setType] = useState<"retrait" | "livraison">("retrait");
   const [nomClient, setNomClient] = useState("");
   const [tel, setTel] = useState("");
@@ -90,6 +108,7 @@ function Boutique() {
   const [telPaiement, setTelPaiement] = useState("");
   const [envoi, setEnvoi] = useState(false);
   const envoiEnCoursRef = useRef(false);
+  const panierFormRef = useRef<HTMLFormElement | null>(null);
   const [confirmee, setConfirmee] = useState<number | null>(null);
   const [suivi, setSuivi] = useState<{
     id: string;
@@ -129,11 +148,29 @@ function Boutique() {
   }, [suivi?.id, suivi?.jeton]);
 
   useEffect(() => {
+    const timer = window.setInterval(() => setMaintenant(new Date()), 60000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    const el = panierFormRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const obs = new IntersectionObserver(
+      (entries) => {
+        setPanierVisible(entries.some((entry) => entry.isIntersecting));
+      },
+      { threshold: 0.12 },
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [resto]);
+
+  useEffect(() => {
     void (async () => {
       const { data: r } = await supabase
         .from("restaurants")
         .select(
-          "id, nom, description, logo_url, photo_url, horaires, adresse, telephone, statut_abonnement, boutique_active, livraison_active, frais_livraison_fdj, comptes_paiement",
+          "id, nom, description, logo_url, photo_url, horaires, horaires_auto, heure_ouverture, heure_fermeture, jours_fermes, fidelite_active, adresse, telephone, statut_abonnement, boutique_active, livraison_active, frais_livraison_fdj, comptes_paiement",
         )
         .eq("slug", slug)
         .maybeSingle();
@@ -141,12 +178,7 @@ function Boutique() {
       if (!r) return;
       const [{ data: c }, { data: p }] = await Promise.all([
         supabase.from("categories").select("*").eq("restaurant_id", r.id).order("ordre"),
-        supabase
-          .from("plats")
-          .select("*")
-          .eq("restaurant_id", r.id)
-          .eq("disponible", true)
-          .order("ordre"),
+        supabase.from("plats").select("*").eq("restaurant_id", r.id).order("ordre"),
       ]);
       setCategories((c as Categorie[]) ?? []);
       setPlats((p as Plat[]) ?? []);
@@ -157,6 +189,7 @@ function Boutique() {
     () => plats.filter((p) => panier[p.id]).map((p) => ({ plat: p, q: panier[p.id] ?? 0 })),
     [plats, panier],
   );
+  const nbArticles = useMemo(() => lignes.reduce((n, l) => n + l.q, 0), [lignes]);
   const modesActifs = useMemo(
     () => modesPaiementActifs(resto?.comptes_paiement, resto?.telephone),
     [resto?.comptes_paiement, resto?.telephone],
@@ -176,10 +209,39 @@ function Boutique() {
   const sousTotal = lignes.reduce((s, l) => s + l.q * l.plat.prix_fdj, 0);
   const frais = type === "livraison" ? (resto?.frais_livraison_fdj ?? 0) : 0;
   const total = sousTotal + frais;
-  const ferme =
-    !!resto && (!resto.boutique_active || ["suspendu", "expire"].includes(resto.statut_abonnement));
+  const etatOuverture = useMemo(
+    () => (resto ? estRestaurantOuvert(resto, maintenant) : null),
+    [resto, maintenant],
+  );
+  const ferme = resto ? !(etatOuverture?.ouvert ?? true) : false;
 
-  const changer = (id: string, d: number) =>
+  const requeteNorm = recherche.trim().toLowerCase();
+  const platsAffiches = useMemo(
+    () =>
+      plats.filter((p) => {
+        if (categorieActive !== null && p.categorie_id !== categorieActive) return false;
+        if (!requeteNorm) return true;
+        return (
+          p.nom.toLowerCase().includes(requeteNorm) ||
+          (p.description ?? "").toLowerCase().includes(requeteNorm)
+        );
+      }),
+    [plats, categorieActive, requeteNorm],
+  );
+
+  const changer = (id: string, d: number) => {
+    const plat = plats.find((item) => item.id === id);
+    if (d > 0 && plat) {
+      if (!plat.disponible || plat.stock_portions === 0) {
+        toast.error(`« ${plat.nom} » est épuisé.`);
+        return;
+      }
+      const stock = plat.stock_portions ?? null;
+      if (stock !== null && (panier[id] ?? 0) + d > stock) {
+        toast.error(`Plus que ${stock} portion(s) disponible(s) pour ${plat.nom}.`);
+        return;
+      }
+    }
     setPanier((p) => {
       const q = Math.max(0, (p[id] ?? 0) + d);
       const n = { ...p };
@@ -187,6 +249,7 @@ function Boutique() {
       else delete n[id];
       return n;
     });
+  };
 
   async function copierCompte(numero: string) {
     if (!numero) return;
@@ -295,162 +358,231 @@ function Boutique() {
       </div>
     );
 
+  const urlWhatsAppResto = resto.telephone
+    ? lienWhatsAppClient(resto.telephone, `Bonjour ${resto.nom}, je souhaite passer commande.`)
+    : null;
+
   return (
-    <div className="min-h-screen bg-background pb-28">
-      <header className="relative">
-        <div className="h-44 w-full bg-secondary md:h-60">
+    <div className="min-h-screen bg-background pb-32 transition-colors duration-200">
+      <header className="relative bg-card pb-5 shadow-sm transition-colors duration-200">
+        <div className="relative h-44 w-full overflow-hidden bg-sidebar md:h-60">
           {resto.photo_url ? (
             <img src={resto.photo_url} alt="" className="size-full object-cover" />
-          ) : null}
-        </div>
-        <div className="mx-auto -mt-12 flex max-w-5xl items-end gap-4 px-4">
-          <div className="flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-4 border-background bg-primary text-primary-foreground">
-            {resto.logo_url ? (
-              <img src={resto.logo_url} alt={resto.nom} className="size-full object-cover" />
-            ) : (
-              <Store className="size-10" />
-            )}
-          </div>
-          <div className="pb-1">
-            <h1 className="font-display text-3xl font-extrabold">{resto.nom}</h1>
-          </div>
-          <div className="ml-auto pb-2">
+          ) : (
+            <div className="texture-grain size-full bg-sidebar" />
+          )}
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/55 via-black/15 to-black/50" />
+          <div className="absolute inset-x-0 top-0 mx-auto flex max-w-5xl items-center justify-end gap-2 px-4 pt-4">
+            <LanguageSwitcher variant="dark" />
+            <ThemeToggle variant="dark" labelLight={t.menu.lightMode} labelDark={t.menu.darkMode} />
             <InstallAppButton />
           </div>
         </div>
-        <div className="mx-auto max-w-5xl space-y-2 px-4 pt-3 text-sm text-muted-foreground">
-          {resto.description ? <p className="text-foreground">{resto.description}</p> : null}
-          <div className="flex flex-wrap gap-x-5 gap-y-1">
-            {resto.horaires ? (
-              <span className="flex items-center gap-1">
-                <Clock className="size-4" />
-                {resto.horaires}
-              </span>
-            ) : null}
-            {resto.adresse ? (
-              <span className="flex items-center gap-1">
-                <MapPin className="size-4" />
-                {resto.adresse}
-              </span>
-            ) : null}
-            {resto.telephone ? (
-              <span className="flex items-center gap-1">
-                <Phone className="size-4" />
-                {resto.telephone}
-              </span>
-            ) : null}
+        <div className="relative mx-auto -mt-10 flex max-w-5xl items-end gap-3.5 px-4">
+          <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-4 border-card bg-primary text-primary-foreground shadow-md sm:size-24">
+            {resto.logo_url ? (
+              <img src={resto.logo_url} alt={resto.nom} className="size-full object-cover" />
+            ) : (
+              <Store className="size-9 sm:size-10" />
+            )}
           </div>
-          <div className="flex flex-wrap gap-2 pt-1">
-            {resto.livraison_active ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-3 py-1 text-xs font-medium text-foreground">
-                <Bike className="size-3.5" />
-                Livraison estimée : 30 à 45 min
+          <div className="min-w-0 pb-1">
+            <h1 className="truncate font-display text-2xl font-extrabold text-foreground sm:text-3xl">
+              {resto.nom}
+            </h1>
+          </div>
+        </div>
+        <div className="mx-auto max-w-5xl space-y-2.5 px-4 pt-3 text-sm text-muted-foreground">
+          {resto.description ? <p className="text-foreground">{resto.description}</p> : null}
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold",
+                ferme
+                  ? "border-destructive/35 bg-destructive/10 text-destructive"
+                  : "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+              )}
+            >
+              <span
+                className={cn("size-2 rounded-full", ferme ? "bg-destructive" : "bg-emerald-500")}
+                aria-hidden="true"
+              />
+              {ferme ? t.menu.closedNow : t.menu.openNow}
+              {etatOuverture?.resumeHoraires ? (
+                <span className="font-normal opacity-80">· {etatOuverture.resumeHoraires}</span>
+              ) : null}
+            </span>
+
+            {resto.fidelite_active ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
+                <Gift className="size-3.5" aria-hidden="true" />
+                {t.menu.loyaltyActive}
               </span>
             ) : null}
-            <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-3 py-1 text-xs font-medium text-foreground">
-              <Store className="size-3.5" />
-              Retrait : environ 20 min
-            </span>
-            {resto.telephone ? (
+
+            {resto.livraison_active ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-2.5 py-1 text-xs font-semibold text-foreground">
+                <Bike className="size-3.5 text-primary" aria-hidden="true" />
+                {t.menu.deliveryLabel} {formatFdj(resto.frais_livraison_fdj)}
+              </span>
+            ) : null}
+
+            {urlWhatsAppResto ? (
               <a
-                href={lienWhatsApp(
-                  resto.telephone,
-                  `Bonjour ${resto.nom}, je souhaite passer commande.`,
-                )}
+                href={urlWhatsAppResto}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 rounded-full border border-primary px-3 py-1 text-xs font-semibold text-primary"
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-500/20 dark:text-emerald-300"
               >
-                <MessageCircle className="size-3.5" />
+                <MessageCircle className="size-3.5" aria-hidden="true" />
                 WhatsApp
               </a>
             ) : null}
           </div>
+
+          {resto.adresse || resto.telephone ? (
+            <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs">
+              {resto.adresse ? (
+                <span className="flex items-center gap-1">
+                  <MapPin className="size-3.5" aria-hidden="true" />
+                  {resto.adresse}
+                </span>
+              ) : null}
+              {resto.telephone ? (
+                <span className="flex items-center gap-1">
+                  <Phone className="size-3.5" aria-hidden="true" />
+                  {resto.telephone}
+                </span>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       </header>
 
       {ferme ? (
-        <p className="mx-auto mt-6 max-w-5xl rounded-2xl border border-destructive/40 bg-destructive/10 p-4 text-sm">
-          Cette boutique ne prend pas de commandes en ligne pour le moment.
-        </p>
+        <div className="mx-auto mt-5 max-w-5xl px-4">
+          <p className="flex items-center gap-2 rounded-2xl border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
+            <Clock className="size-4 shrink-0" aria-hidden="true" />
+            {t.menu.closedSuspended}
+          </p>
+        </div>
       ) : null}
 
-      <main className="mx-auto mt-6 grid max-w-5xl gap-6 px-4 lg:grid-cols-[1fr_360px]">
-        <div className="space-y-8">
-          {categories.map((cat) => {
-            const liste = plats.filter((p) => p.categorie_id === cat.id);
-            if (!liste.length) return null;
-            return (
-              <section key={cat.id}>
-                <h2 className="mb-6 font-display text-xl font-bold">{cat.nom}</h2>
-                <div className="grid gap-7 pt-3 sm:grid-cols-2">
-                  {liste.map((p) => (
-                    <article
-                      key={p.id}
-                      className="group flex flex-col rounded-3xl border bg-card pb-4 shadow-sm transition-shadow duration-300 hover:shadow-lg"
-                    >
-                      <PhotoPlatFlottante
-                        src={p.image_url}
-                        alt={p.nom}
-                        onClick={() => setPlatApercu(p)}
-                      />
-                      <div className="flex flex-1 flex-col px-4 pt-3">
-                        <p className="font-bold leading-snug">{p.nom}</p>
-                        {p.description ? (
-                          <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
-                            {p.description}
-                          </p>
-                        ) : null}
-                        <div className="mt-auto flex items-center justify-between gap-3 pt-4">
-                          <span className="font-display text-lg font-bold tabular-nums text-primary">
-                            {formatFdj(p.prix_fdj)}
-                          </span>
-                          {panier[p.id] ? (
-                            <div className="flex items-center gap-2">
-                              <Button
-                                size="icon"
-                                variant="outline"
-                                className="size-8 rounded-full"
-                                onClick={() => changer(p.id, -1)}
-                                aria-label={`Retirer un ${p.nom}`}
-                              >
-                                <Minus className="size-4" />
-                              </Button>
-                              <span className="w-5 text-center font-semibold tabular-nums">
-                                {panier[p.id]}
-                              </span>
-                              <Button
-                                size="icon"
-                                className="size-8 rounded-full"
-                                onClick={() => changer(p.id, 1)}
-                                aria-label={`Ajouter un ${p.nom}`}
-                              >
-                                <Plus className="size-4" />
-                              </Button>
-                            </div>
-                          ) : (
-                            <Button
-                              size="sm"
-                              className="rounded-full"
-                              disabled={ferme}
-                              onClick={() => changer(p.id, 1)}
-                            >
-                              Commander
-                            </Button>
-                          )}
-                        </div>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              </section>
-            );
-          })}
+      <main className="mx-auto mt-4 grid max-w-5xl gap-6 px-4 lg:grid-cols-[1fr_340px]">
+        <div className="min-w-0 space-y-4">
+          <div className="sticky top-0 z-20 -mx-4 space-y-2.5 border-b border-border/40 bg-background/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/85 lg:mx-0 lg:px-0">
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <Input
+                type="search"
+                value={recherche}
+                onChange={(e) => setRecherche(e.target.value)}
+                placeholder={t.menu.searchPlaceholder}
+                aria-label={t.menu.searchPlaceholder}
+                className="h-11 rounded-2xl border-border/80 bg-card pe-10 ps-10 text-sm shadow-sm focus-visible:ring-primary/40"
+              />
+              {recherche ? (
+                <button
+                  type="button"
+                  onClick={() => setRecherche("")}
+                  aria-label={t.menu.clearSearch}
+                  className="absolute end-2 top-1/2 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                >
+                  <X className="size-4" aria-hidden="true" />
+                </button>
+              ) : null}
+            </div>
+
+            <nav
+              aria-label="Catégories"
+              className="flex gap-2 overflow-x-auto pb-0.5 scrollbar-none"
+            >
+              <button
+                type="button"
+                onClick={() => setCategorieActive(null)}
+                className={cn(
+                  "min-h-[40px] shrink-0 whitespace-nowrap rounded-full border px-4 py-2 text-sm font-semibold transition-all duration-200 active:scale-[0.97]",
+                  categorieActive === null
+                    ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                    : "border-border/80 bg-card text-foreground hover:bg-secondary",
+                )}
+              >
+                {t.menu.allCategories}
+              </button>
+              {categories.map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setCategorieActive(cat.id)}
+                  className={cn(
+                    "min-h-[40px] shrink-0 whitespace-nowrap rounded-full border px-4 py-2 text-sm font-semibold transition-all duration-200 active:scale-[0.97]",
+                    categorieActive === cat.id
+                      ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                      : "border-border/80 bg-card text-foreground hover:bg-secondary",
+                  )}
+                >
+                  {cat.nom}
+                </button>
+              ))}
+            </nav>
+          </div>
+
+          <section className="grid grid-cols-2 gap-3 pt-1 sm:gap-4 md:grid-cols-3">
+            {platsAffiches.length === 0 ? (
+              <div className="col-span-2 rounded-2xl border border-dashed bg-card/60 px-4 py-12 text-center md:col-span-3">
+                <p className="text-sm text-muted-foreground">
+                  {requeteNorm ? t.menu.noSearchResults : t.menu.noDishInCategory}
+                </p>
+                {requeteNorm ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="mt-3 rounded-full"
+                    onClick={() => {
+                      setRecherche("");
+                      setCategorieActive(null);
+                    }}
+                  >
+                    {t.menu.clearSearch}
+                  </Button>
+                ) : null}
+              </div>
+            ) : (
+              platsAffiches.map((p) => {
+                const qte = panier[p.id] ?? 0;
+                const stock = p.stock_portions ?? null;
+                const stockAtteint = stock !== null && qte >= stock;
+                return (
+                  <CartePlatMenu
+                    key={p.id}
+                    plat={p}
+                    ferme={ferme}
+                    quantite={qte}
+                    stockAtteint={stockAtteint}
+                    onApercu={(plat) => setPlatApercu(plat)}
+                    onAjouter={(plat) => changer(plat.id, 1)}
+                    onDecrementer={(plat) => changer(plat.id, -1)}
+                    labels={{
+                      inStock: t.menu.inStock,
+                      lowStock: t.menu.lowStock,
+                      soldOut: t.common.soldOut,
+                      optionsAvailable: t.menu.optionsAvailable,
+                      add: t.common.add,
+                    }}
+                  />
+                );
+              })
+            )}
+          </section>
         </div>
 
         <aside className="lg:sticky lg:top-4 lg:self-start">
           {confirmee ? (
-            <div className="mb-4 rounded-3xl border bg-card p-5 text-center">
+            <div className="mb-4 rounded-3xl border bg-card p-5 text-center shadow-sm">
               <CheckCircle2 className="mx-auto size-10 text-primary" />
               <p className="mt-2 font-display text-lg font-bold">Commande #{confirmee} envoyée !</p>
               <p className="text-sm text-muted-foreground">
@@ -473,12 +605,13 @@ function Boutique() {
             </div>
           ) : null}
           <form
+            ref={panierFormRef}
             id="panier"
             onSubmit={commander}
-            className="space-y-4 rounded-3xl border bg-card p-5"
+            className="space-y-4 rounded-3xl border bg-card p-5 shadow-sm"
           >
             <p className="flex items-center gap-2 font-display text-lg font-bold">
-              <ShoppingBag className="size-5" /> Votre panier
+              <ShoppingBag className="size-5" /> {t.menu.myCart}
             </p>
             {lignes.length === 0 ? (
               <p className="text-sm text-muted-foreground">Ajoutez des plats pour commander.</p>
@@ -652,23 +785,32 @@ function Boutique() {
         </aside>
       </main>
 
-      {lignes.length > 0 ? (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur lg:hidden">
-          <Button
+      {nbArticles > 0 && !panierVisible ? (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border/80 bg-card/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_28px_rgba(0,0,0,0.12)] backdrop-blur lg:hidden">
+          <button
             type="button"
-            className="flex h-14 w-full items-center justify-between rounded-2xl px-5 text-base"
+            className="flex h-14 w-full items-center justify-between gap-3 rounded-2xl bg-primary px-4 text-primary-foreground shadow-md transition-all duration-200 hover:bg-primary/95 active:scale-[0.98]"
             onClick={() =>
               document
                 .getElementById("panier")
                 ?.scrollIntoView({ behavior: "smooth", block: "start" })
             }
           >
-            <span className="inline-flex items-center gap-2">
-              <ShoppingBag className="size-5" />
-              Voir mon panier ({lignes.reduce((n, l) => n + l.q, 0)})
+            <span className="inline-flex min-w-0 items-center gap-2.5">
+              <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-primary-foreground/20 text-xs font-extrabold tabular-nums">
+                {nbArticles}
+              </span>
+              <span className="truncate text-sm font-bold">{t.menu.myCart}</span>
             </span>
-            <span className="font-bold">{formatFdj(total)}</span>
-          </Button>
+            <span className="inline-flex shrink-0 items-center gap-2.5">
+              <span className="font-display text-sm font-extrabold tabular-nums">
+                {formatFdj(total)}
+              </span>
+              <span className="rounded-xl bg-primary-foreground/15 px-3 py-1.5 text-xs font-bold">
+                {t.menu.viewCart}
+              </span>
+            </span>
+          </button>
         </div>
       ) : null}
 
@@ -703,14 +845,17 @@ function Boutique() {
                   </span>
                   <Button
                     className="rounded-full px-5"
-                    disabled={ferme}
+                    disabled={ferme || !platApercu.disponible || platApercu.stock_portions === 0}
                     onClick={() => {
                       changer(platApercu.id, 1);
                       toast.success(`${platApercu.nom} ajouté au panier`);
                       setPlatApercu(null);
                     }}
                   >
-                    <Plus className="size-4" /> Commander
+                    <Plus className="size-4" />{" "}
+                    {!platApercu.disponible || platApercu.stock_portions === 0
+                      ? t.common.soldOut
+                      : t.common.add}
                   </Button>
                 </div>
               </div>

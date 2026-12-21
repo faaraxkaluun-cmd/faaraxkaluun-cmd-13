@@ -146,6 +146,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     ],
     scripts: [
       {
+        children:
+          'try{if(localStorage.getItem("dalbo_theme")==="dark")document.documentElement.classList.add("dark")}catch(e){}',
+      },
+      {
         type: "application/ld+json",
         children: JSON.stringify(DONNEES_ORGANISATION),
       },
@@ -159,7 +163,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="fr">
+    <html lang="fr" suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>
